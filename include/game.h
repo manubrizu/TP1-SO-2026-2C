@@ -8,15 +8,15 @@
 #define GAME_STATE_SHM "/game_state"
 #define GAME_SYNC_SHM "/game_sync"
 
-#define MAX_PLAYERS 8
+#define MAX_PLAYERS 9
 #define PLAYER_NAME_LEN 16
 
 typedef struct {
     char name[PLAYER_NAME_LEN];         // Nombre del jugador
 
     unsigned int score;                 // Puntaje
-    unsigned int count_inv_moves;       // Cantidad de solicitudes de movimientos inválidas realizadas
-    unsigned int count_valid_moves;     // Cantidad de solicitudes de movimientos válidos realizadas
+    unsigned int cont_inv_moves;       // Cantidad de solicitudes de movimientos inválidas realizadas
+    unsigned int cont_valid_moves;     // Cantidad de solicitudes de movimientos válidos realizadas
     unsigned short x, y;                // Coordenadas x e y en el tablero
 
     pid_t pid;                          // Identificador de proceso
