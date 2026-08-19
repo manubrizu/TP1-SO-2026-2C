@@ -1,7 +1,16 @@
 #include <stdio.h>
 #include <stdlib.h>
+#include <sys/mman.h>
+#include <sys/stat.h>
+#include <fcntl.h>
+#include <unistd.h>
 
 #include "game.h"
+
+
+//DESPLAZAMIENTOS PARA LAS 8 DIRECCIONES
+const int dx[8] = { 0,  1, 1, 1, 0, -1, -1, -1};
+const int dy[8] = {-1, -1, 0, 1, 1,  1,  0, -1};
 
 int main(int argc, char *argv[]) {
 
@@ -23,6 +32,65 @@ int main(int argc, char *argv[]) {
     fprintf(stderr, "Width: %hu\n", width);
     fprintf(stderr, "Height: %hu\n", height);
     fprintf(stderr, "ID: %hhu\n", player_id);
+
+    //ABRIR Y MAPEAR LA MEMORIA COMPARTIDA /game_state
+    int fd_game_state = shm_open("/game_state", O_RDONLY, 0666);
+
+    if(fd_game_state == -1){
+        perror("Error al abrir /game_state");
+        exit(EXIT_FAILURE);
+    }
+
+    game_state_t *game_state = mmap(NULL, sizeof(game_state_t) + width * height, PROT_READ, MAP_SHARED, fd_game_state, 0);
+
+    if(game_state == MAP_FAILED){
+        perror("Error al mapear /game_state");
+        exit(EXIT_FAILURE);
+    }
+
+    close(fd_game_state);
+
+    //FALTA SHM_OPEN y MMAP de parte de SINCRONIZACION
+
+
+    //LOGICA PARA DECIDIR MEJOR DIRECCION
+    while(!game_state->is_finished){
+        unsigned short x = game_state->players[player_id].x;
+        unsigned short y = game_state->players[player_id].y;
+
+        unsigned char best_direction = 0;
+        int max_reward = -1;
+
+        for(int dir = 0; dir < 8; dir++){
+            int new_x = x + dx[dir];
+            int new_y = y + dy[dir];
+
+            //Chequeo de validez de movimientos dentro del tablero
+            if(new_x >= 0 && new_x < game_state->width && new_y >= 0 && new_y < game_state->height){
+
+                int board_position = new_y * game_state->height + new_x;
+
+                signed char value_cell = game_state->board[board_position];
+
+                if(value_cell > 0 && value_cell > max_reward){
+                    max_reward = value_cell;
+                    best_direction = dir;
+                }
+            }
+        }
+
+        if(max_reward > 0){
+            write(1, &best_direction, sizeof(unsigned char));
+        }
+
+        //MOMENTANEO MIENTRAS NO HAYA SINCRONIZACION
+        usleep(100000);
+    }
+    
+
+    //LIBERAR MEMORIA COMPARTIDA
+    munmap(game_state, sizeof(game_state_t) + (width * height));
+
 
     return 0;
 }
