@@ -192,7 +192,7 @@ int main(int argc, char *argv[]){
     printf("Memoria /game_state creada correctamente\n");
 
     game_sync_t *game_sync = create_shared_memory(GAME_SYNC_SHM, sizeof(game_state_t));
-    printf("Memoria /sync_state creada correctamente\n");
+    printf("Memoria /game_sync creada correctamente\n");
 
     init_sync_memory(game_sync);
 
