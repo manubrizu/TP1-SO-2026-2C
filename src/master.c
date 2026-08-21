@@ -9,6 +9,53 @@
 
 #include "game.h"
 
+//PERMITE CREAR MEMORIA COMPARTIDA
+void * create_shared_memory(const char * name, size_t size){
+
+    int fd = shm_open(name, O_CREAT | O_RDWR, 0666); //Permisos de lectura y escritura
+    if (fd == -1) {
+        perror("Error al ejecutar shm_open");
+        exit(EXIT_FAILURE);
+    }
+
+    if (ftruncate(fd, size) == -1) {  //crear la memoria con el tamaño correspondiente
+        perror("Error al ejecutar ftruncate");
+        exit(EXIT_FAILURE);
+    }
+
+    void* ptr = mmap(NULL, size, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);  //mapeo de memoria
+    if (ptr == MAP_FAILED) {
+        perror("Error al ejecutar mmap");
+        exit(EXIT_FAILURE);
+    }
+
+    close(fd);
+
+    return ptr;
+
+}
+
+//INICIA LOS SEMAFOROS
+void init_sync_memory(game_sync_t *sync){
+
+    //Semaforos vista
+    sem_init(&sync->view_changed, 1, 0);
+    sem_init(&sync->view_done, 1, 1);
+
+    //Semaforos escritura/lectura
+    sem_init(&sync->writer_gate, 1, 1);
+    sem_init(&sync->state_mutex, 1, 1);
+    sem_init(&sync->readers_mutex, 1, 1);
+    sync->readers = 0;
+
+    //Semaforos players
+    for (int i = 0; i < 9; i++) {
+        sem_init(&sync->player_turn[i], 1, 0);
+    }
+
+    printf("Semaforos inicializados\n");
+}
+
 int main(int argc, char *argv[]){
     
     int width = 10;
@@ -94,7 +141,15 @@ int main(int argc, char *argv[]){
     }
     printf("\n");
 
+    size_t game_state_size = sizeof(game_state_t) + (width*height);
 
-    
+    game_state_t *game_state = create_shared_memory("/game_state", game_state_size);
+    printf("Memoria /game_state creada correctamente\n");
+
+    game_sync_t *game_sync = create_shared_memory("/sync_state", sizeof(game_state_t));
+    printf("Memoria /sync_state creada correctamente\n");
+
+    init_sync_memory(game_sync);
+
     return 0;
 }
