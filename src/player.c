@@ -50,7 +50,32 @@ int main(int argc, char *argv[]) {
 
     close(fd_game_state);
 
-    //FALTA SHM_OPEN y MMAP de parte de SINCRONIZACION
+    // ABRE Y MAPEAR LA MEMORIA COMPARTIDA /game_sync
+    
+    int fd_game_sync = shm_open(GAME_SYNC_SHM, O_RDWR, 0);
+
+    if(fd_game_sync == -1){
+        perror("Error al abrir /game_sync");
+        munmap(game_state, sizeof(game_state_t) + width * height);
+        exit(EXIT_FAILURE);
+    }
+
+    game_sync_t *game_sync = mmap(NULL, sizeof(game_sync_t), PROT_READ | PROT_WRITE, MAP_SHARED, fd_game_sync, 0);
+
+    if(game_sync == MAP_FAILED){
+        perror("Error al mapear /game_sync");
+
+        close(fd_game_sync);
+
+        munmap(
+            game_state,
+            sizeof(game_state_t) + width * height
+        );
+
+        exit(EXIT_FAILURE);
+    }
+
+    close(fd_game_sync);
 
 
     //LOGICA PARA DECIDIR MEJOR DIRECCION
@@ -68,7 +93,7 @@ int main(int argc, char *argv[]) {
             //Chequeo de validez de movimientos dentro del tablero
             if(new_x >= 0 && new_x < game_state->width && new_y >= 0 && new_y < game_state->height){
 
-                int board_position = new_y * game_state->height + new_x;
+                int board_position = new_y * game_state->width + new_x;
 
                 signed char value_cell = game_state->board[board_position];
 
