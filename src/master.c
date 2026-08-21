@@ -50,7 +50,7 @@ void init_sync_memory(game_sync_t *sync){
 
     //Semaforos players
     for (int i = 0; i < 9; i++) {
-        sem_init(&sync->player_turn[i], 1, 0);
+        sem_init(&sync->player_turn[i], 1, 1);
     }
 
     printf("Semaforos inicializados\n");
@@ -143,11 +143,11 @@ int main(int argc, char *argv[]){
 
     size_t game_state_size = sizeof(game_state_t) + (width*height);
 
-    game_state_t *game_state = create_shared_memory("/game_state", game_state_size);
+    game_state_t *game_state = create_shared_memory(GAME_STATE_SHM, game_state_size);
     printf("Memoria /game_state creada correctamente\n");
 
-    game_sync_t *game_sync = create_shared_memory("/sync_state", sizeof(game_state_t));
-    printf("Memoria /sync_state creada correctamente\n");
+    game_sync_t *game_sync = create_shared_memory(GAME_SYNC_SHM, sizeof(game_state_t));
+    printf("Memoria /game_sync creada correctamente\n");
 
     init_sync_memory(game_sync);
 

@@ -80,6 +80,15 @@ int main(int argc, char *argv[]) {
 
     //LOGICA PARA DECIDIR MEJOR DIRECCION
     while(!game_state->is_finished){
+
+        // Esperar al master para enviar un movimiento
+
+        if(sem_wait(&game_sync->player_turn[player_id]) == -1){
+            perror("Error en sem_wait player_turn");
+            break;
+        }
+
+
         unsigned short x = game_state->players[player_id].x;
         unsigned short y = game_state->players[player_id].y;
 
@@ -105,11 +114,8 @@ int main(int argc, char *argv[]) {
         }
 
         if(max_reward > 0){
-            write(1, &best_direction, sizeof(unsigned char));
+            write(STDOUT_FILENO, &best_direction, sizeof(unsigned char));
         }
-
-        //MOMENTANEO MIENTRAS NO HAYA SINCRONIZACION
-        usleep(100000);
     }
     
 
