@@ -12,6 +12,39 @@
 const int dx[8] = { 0,  1, 1, 1, 0, -1, -1, -1};
 const int dy[8] = {-1, -1, 0, 1, 1,  1,  0, -1};
 
+void start_read(game_sync_t *sync) {
+    sem_wait(&sync->writer_gate);
+
+    // Evitar que otros procesos modifiquen el contador readers
+    sem_wait(&sync->readers_mutex);
+
+    sync->readers++;
+
+    // El primer lector bloquea al escritor
+    if (sync->readers == 1) {
+        sem_wait(&sync->state_mutex);
+    }
+
+    sem_post(&sync->readers_mutex);
+
+    // Libero la puerta para otros procesos
+    sem_post(&sync->writer_gate);
+}
+
+void end_read(game_sync_t *sync) {
+
+    sem_wait(&sync->readers_mutex);
+
+    sync->readers--;
+
+    // El último lector permite escribir al master
+    if (sync->readers == 0) {
+        sem_post(&sync->state_mutex);
+    }
+
+    sem_post(&sync->readers_mutex);
+}
+
 int main(int argc, char *argv[]) {
 
     if (argc != 4) {
@@ -79,12 +112,22 @@ int main(int argc, char *argv[]) {
 
 
     //LOGICA PARA DECIDIR MEJOR DIRECCION
-    while(!game_state->is_finished){
+    while(1){
 
-        // Esperar al master para enviar un movimiento
-
+        // Esperar que el master haya procesado nuestro movimiento anterior
         if(sem_wait(&game_sync->player_turn[player_id]) == -1){
             perror("Error en sem_wait player_turn");
+            break;
+        }
+
+
+        // ENTRAR COMO LECTOR
+        start_read(game_sync);
+
+
+        // Ahora sí podemos leer game_state
+        if(game_state->is_finished){
+            end_read(game_sync);
             break;
         }
 
@@ -113,8 +156,17 @@ int main(int argc, char *argv[]) {
             }
         }
 
+        // YA TERMINAMOS DE LEER
+        end_read(game_sync);
+
         if(max_reward > 0){
-            write(STDOUT_FILENO, &best_direction, sizeof(unsigned char));
+            if(write(STDOUT_FILENO, &best_direction, sizeof(unsigned char)) == -1){
+                perror("Error al enviar movimiento al master");
+                break;
+            }
+        }
+        else {
+            break;
         }
     }
     
