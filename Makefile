@@ -4,16 +4,16 @@ CFLAGS = -Wall -Wextra -g -Iinclude
 
 all: player view master
 
-player: src/player.c
-	$(CC) $(CFLAGS) src/player.c -o player -pthread
+player: src/player.c src/shared_memory.c src/sync.c
+	$(CC) $(CFLAGS) src/player.c src/shared_memory.c src/sync.c -o player -pthread
 
-view: src/view.c
-	$(CC) $(CFLAGS) src/view.c -o view -pthread -lncurses
+view: src/view.c src/shared_memory.c src/sync.c
+	$(CC) $(CFLAGS) src/view.c src/shared_memory.c src/sync.c -o view -pthread -lncurses
 
 master: src/master.c
 	$(CC) $(CFLAGS) src/master.c -o master -pthread
 
 clean:
-	rm -f player view
+	rm -f player view master
 
 .PHONY: all clean

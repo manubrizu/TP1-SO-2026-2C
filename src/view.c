@@ -1,5 +1,8 @@
-#include "game.h"
 #include <ncurses.h>
+
+#include "game.h"
+#include "shared_memory.h"
+#include "sync.h"
 
 void setup_colors() {
     start_color();
@@ -121,47 +124,46 @@ int main(int argc, char *argv[]) {
     unsigned short width = (unsigned short) atoi(argv[1]);
     unsigned short height = (unsigned short) atoi(argv[2]);
 
-    size_t state_size = sizeof(game_state_t) + (width * height * sizeof(signed char));
+    game_memory_t memory;
 
-    // abrir memorias compartidas
-    int fd_state = shm_open(GAME_STATE_SHM, O_RDONLY, 0666);
-    if (fd_state == -1) {
-        perror("Error al abrir SMH de game state");
-        return 1;
-    }
-    int fd_sync = shm_open(GAME_SYNC_SHM, O_RDWR, 0666);
-    if (fd_sync == -1) {
-        perror("Error al abrir SMH de sincronizacion");
-        return 1;
+    if (connect_game_memory(&memory, width, height) == -1) {
+        return EXIT_FAILURE;
     }
 
-    game_state_t *state = mmap(NULL, state_size, PROT_READ, MAP_SHARED, fd_state, 0);
-    game_sync_t *sync = mmap(NULL, sizeof(game_sync_t), PROT_READ | PROT_WRITE, MAP_SHARED, fd_sync, 0);
+    game_state_t *state = memory.state;
+    game_sync_t *sync = memory.sync;
 
     setenv("TERM", "xterm-256color", 1); // para que funcione el ncurses
     initscr();
-    cbreak();              // Deshabilita el buffer de líneas (reacción inmediata)
-    // noecho();              // No imprime las teclas que tocamos
-    curs_set(0);           // Oculta el cursor parpadeante
+    cbreak();                           // Deshabilita el buffer de líneas (reacción inmediata)
+    // noecho();                        // No imprime las teclas que tocamos
+    curs_set(0);                        // Oculta el cursor parpadeante
     setup_colors();
 
     bool keep_running = true;
+
     while (keep_running) {
-        sem_wait(&sync->view_changed);
+
+        if (wait_view_change(sync) == -1) {
+            break;
+        }
+
         print_game_state(state);
+
         if (state->is_finished) {
             keep_running = false;
         }
-        sem_post(&sync->view_done);
+
+        if (notify_view_done(sync) == -1) {
+            break;
+        }
     }
 
     endwin();
 
     printf("Juego finalizado\n");
-    munmap(state, sizeof(game_state_t) + (width * height));
-    munmap(sync, sizeof(game_sync_t));
-    close(fd_state);
-    close(fd_sync);
-
+    
+    disconnect_game_memory(&memory);
+    
     return 0;
 }

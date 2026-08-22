@@ -1,0 +1,41 @@
+#include "sync.h"
+
+void start_read(game_sync_t *sync) {
+
+    sem_wait(&sync->writer_gate);
+    sem_wait(&sync->readers_mutex);
+
+    sync->readers++;
+
+    if (sync->readers == 1) {
+        sem_wait(&sync->state_mutex);
+    }
+
+    sem_post(&sync->readers_mutex);
+    sem_post(&sync->writer_gate);
+}
+
+void end_read(game_sync_t *sync) {
+
+    sem_wait(&sync->readers_mutex);
+
+    sync->readers--;
+
+    if (sync->readers == 0) {
+        sem_post(&sync->state_mutex);
+    }
+
+    sem_post(&sync->readers_mutex);
+}
+
+int wait_player_turn(game_sync_t *sync, unsigned char player_id) {
+    return sem_wait(&sync->player_turn[player_id]);
+}
+
+int wait_view_change(game_sync_t *sync) {
+    return sem_wait(&sync->view_changed);
+}
+
+int notify_view_done(game_sync_t *sync) {
+    return sem_post(&sync->view_done);
+}
