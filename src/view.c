@@ -17,7 +17,7 @@ void setup_colors() {
     init_pair(8, COLOR_BLACK, 213); // J7: Rosa Pastel
     init_pair(9, COLOR_WHITE, 196); // J8: Rojo
     
-    init_pair(10, COLOR_YELLOW, -1); // valores de las celdas
+    init_pair(10, COLOR_YELLOW, COLOR_BLACK); // valores de las celdas
     init_pair(11, 87, COLOR_BLACK);   // textos
     init_pair(12, 27, COLOR_BLACK); // títulos
     init_pair(13, COLOR_WHITE, COLOR_BLACK);  // fondo 
@@ -164,6 +164,6 @@ int main(int argc, char *argv[]) {
     printf("Juego finalizado\n");
     
     disconnect_game_memory(&memory);
-    
+
     return 0;
 }
