@@ -101,6 +101,29 @@ void create_player(const char * path, int player_id, int width, int height, int*
 
 }
 
+void create_view(const char * path, int width, int height){
+    pid_t pid = fork();
+
+    if (pid == -1) {
+        perror("Error en fork para la vista");
+        exit(EXIT_FAILURE);
+    }
+
+    if(pid == 0){
+        //Argumentos vista
+        char w_str[12], h_str[12];
+        sprintf(w_str, "%d", width);
+        sprintf(h_str, "%d", height);
+
+        char *args[] = {(char*)path, w_str, h_str, NULL};
+
+        execv(path, args);
+
+        perror("Error al ejecutar execv de la vista");
+        exit(EXIT_FAILURE);
+    }
+}
+
 int main(int argc, char *argv[]){
     
     int width = 10;
@@ -196,6 +219,14 @@ int main(int argc, char *argv[]){
 
     init_sync_memory(game_sync);
 
+    if(view == NULL){
+        printf("Ejecutando sin vista.\n");
+    }
+    else{
+        printf("Creando proceso vista.\n");
+        create_view(view, width, height);
+    }
+
     int player_read_fds[9];
 
     for(int i = 0; i < num_players; i++){
@@ -203,6 +234,9 @@ int main(int argc, char *argv[]){
 
         printf("Jugador ID %d creado, FD de lectura de master: %d\n", i, player_read_fds[i]);
     }
+
+    munmap(game_state, sizeof(game_state_t) + width * height);
+    munmap(game_sync, sizeof(game_sync_t));
 
     return 0;
 }
