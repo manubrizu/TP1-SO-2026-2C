@@ -40,7 +40,7 @@ void init_sync_memory(game_sync_t *sync){
 
     //Semaforos vista
     sem_init(&sync->view_changed, 1, 0);
-    sem_init(&sync->view_done, 1, 1);
+    sem_init(&sync->view_done, 1, 0);
 
     //Semaforos escritura/lectura
     sem_init(&sync->writer_gate, 1, 1);
@@ -54,6 +54,51 @@ void init_sync_memory(game_sync_t *sync){
     }
 
     printf("Semaforos inicializados\n");
+}
+
+void create_player(const char * path, int player_id, int width, int height, int* master_read_fd){
+    int pfd[2]; 
+
+    if(pipe(pfd) == -1){
+        perror("Error al crear el pipe");
+        exit(EXIT_FAILURE);
+    }
+
+    pid_t pid = fork();
+    if (pid == -1) {
+        perror("Error en fork");
+        exit(EXIT_FAILURE);
+    }
+
+    if(pid == 0){
+        close(pfd[0]); //Cierra extremo de lectura del player
+
+        if (dup2(pfd[1], STDOUT_FILENO) == -1) { //Redirigir el extremo de escritura de player a fd 1
+            perror("Error en dup2");
+            exit(EXIT_FAILURE);
+        }
+        close(pfd[1]);  //Una vez duplicado, cerramos el extremo de escritura original
+
+
+        //Argumentos para el exec
+        char w_str[12], h_str[12], id_str[12];
+        sprintf(w_str, "%d", width);
+        sprintf(h_str, "%d", height);
+        sprintf(id_str, "%d", player_id);
+
+        char *args[] = {(char*)path, w_str, h_str, id_str, NULL};
+
+        execv(path, args);
+
+        perror("Error al ejecutar execv"); //error si el exec retorna
+        exit(EXIT_FAILURE);
+    }
+    else{
+        close(pfd[1]);  //cerramos extremo de escritura del padre (master)
+        *master_read_fd = pfd[0];  //guardamos fd de lectura para el master
+    }
+
+
 }
 
 int main(int argc, char *argv[]){
@@ -150,6 +195,14 @@ int main(int argc, char *argv[]){
     printf("Memoria /game_sync creada correctamente\n");
 
     init_sync_memory(game_sync);
+
+    int player_read_fds[9];
+
+    for(int i = 0; i < num_players; i++){
+        create_player(players[i], i, width, height, &player_read_fds[i]);
+
+        printf("Jugador ID %d creado, FD de lectura de master: %d\n", i, player_read_fds[i]);
+    }
 
     return 0;
 }
