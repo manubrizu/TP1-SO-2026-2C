@@ -209,12 +209,12 @@ int main(int argc, char *argv[]){
     }
     printf("\n");
 
-    size_t game_state_size = sizeof(game_state_t) + (width*height);
+    size_t game_state_size = sizeof(game_state_t) + (width * height);
 
     game_state_t *game_state = create_shared_memory(GAME_STATE_SHM, game_state_size);
     printf("Memoria /game_state creada correctamente\n");
 
-    game_sync_t *game_sync = create_shared_memory(GAME_SYNC_SHM, sizeof(game_state_t));
+    game_sync_t *game_sync = create_shared_memory(GAME_SYNC_SHM, sizeof(game_sync_t));
     printf("Memoria /game_sync creada correctamente\n");
 
     init_sync_memory(game_sync);
