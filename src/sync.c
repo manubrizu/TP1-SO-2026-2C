@@ -61,6 +61,10 @@ int wait_view_change(game_sync_t *sync) {
     return safe_sem_wait(&sync->view_changed);
 }
 
+int wait_view_done(game_sync_t *sync) {
+    return safe_sem_wait(&sync->view_done);
+}
+
 int notify_view_done(game_sync_t *sync) {
     return sem_post(&sync->view_done);
 }

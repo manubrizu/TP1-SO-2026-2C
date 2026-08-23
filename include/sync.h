@@ -10,6 +10,7 @@ void end_read(game_sync_t *sync);
 
 int wait_player_turn(game_sync_t *sync, unsigned char player_id);
 int wait_view_change(game_sync_t *sync);
+int wait_view_done(game_sync_t *sync);
 int notify_view_done(game_sync_t *sync);
 
 #endif

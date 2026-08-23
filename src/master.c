@@ -35,8 +35,6 @@ void handle_pause(game_state_t *gs, game_sync_t *sync, time_t *last_valid_move_t
 
     sem_post(&sync->state_mutex);
     sem_post(&sync->writer_gate);
-
-    printf("\n[Master] Juego %s\n", gs->is_paused ? "PAUSADO" : "EN CURSO");
 }
 
 void handle_shutdown(game_state_t *gs, game_sync_t *sync, int num_players) {
@@ -148,6 +146,17 @@ void run_master_loop(int num_players, int* player_read_fds, game_sync_t * game_s
         if (flag_sigusr1) {
             flag_sigusr1 = 0;
             handle_pause(game_state, game_sync, &last_valid_move_time);
+
+            if (has_view) {
+                sem_post(&game_sync->view_changed);
+
+                if (wait_view_done(game_sync) == -1) {
+                    perror("Error esperando a la vista");
+                    break;
+                }
+            } else {
+                printf("[Master] Juego %s\n", game_state->is_paused ? "PAUSADO" : "EN CURSO");
+            }
         }
 
         if (game_state->is_finished) break;
@@ -240,7 +249,11 @@ void run_master_loop(int num_players, int* player_read_fds, game_sync_t * game_s
                         //Semaforos para indicar a la vista que hay cambios
                         if (has_view) {
                             sem_post(&game_sync->view_changed);
-                            sem_wait(&game_sync->view_done);
+                            
+                            if (wait_view_done(game_sync) == -1) {
+                                perror("Error esperando a la vista");
+                                break;
+                            }
                         }
 
                         usleep(delay * 1000);
