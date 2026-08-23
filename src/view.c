@@ -95,18 +95,22 @@ void print_game_state(game_state_t *state) {
     int limit = state->num_players > MAX_PLAYERS ? MAX_PLAYERS : state->num_players;
     for (int i = 0; i < limit; i++) {
         player_t *p = &state->players[i];
-        
-        char full_line[150];
-        sprintf(full_line, " Jugador %d  [%.15s] -> Puntos: %u | Bloqueado: %s ", i, p->name, p->score, p->is_blocked ? "SI" : "NO");
-        
+
+        char full_line[200];
+
+        sprintf(full_line, " Jugador %d [%.15s] -> Puntos: %u | Pos: (%hu,%hu) | Val: %u | Inv: %u | Bloqueado: %s ", i, p->name, p->score, p->x, p->y, p->cont_valid_moves, p->cont_inv_moves, p->is_blocked ? "SI" : "NO");
+
         int stat_start = (term_w - strlen(full_line)) / 2;
-        if (stat_start < 0) stat_start = 0;
-        
+
+        if (stat_start < 0) {
+            stat_start = 0;
+        }
+
         attron(COLOR_PAIR(i + 1));
         mvprintw(stats_y, stat_start, " Jugador %d ", i);
         attroff(COLOR_PAIR(i + 1));
-       
-        mvprintw(stats_y++, stat_start + 11, " [%.15s] -> Puntos: %u | Bloqueado: %s ", p->name, p->score, p->is_blocked ? "SI" : "NO");
+
+        mvprintw(stats_y++, stat_start + 11, "[%.15s] -> Puntos: %u | Pos: (%hu,%hu) | Val: %u | Inv: %u | Bloqueado: %s", p->name, p->score, p->x, p->y, p->cont_valid_moves, p->cont_inv_moves, p->is_blocked ? "SI" : "NO");
     }
     
     refresh();           
