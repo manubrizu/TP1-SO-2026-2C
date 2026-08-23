@@ -107,10 +107,11 @@ void run_master_loop(int num_players, int* player_read_fds, game_sync_t * game_s
     sigaddset(&block_mask, SIGUSR1);
     sigemptyset(&empty_mask);
 
+    /*
     if (sigprocmask(SIG_BLOCK, &block_mask, NULL) == -1) {
         perror("Error en sigprocmask");
         exit(EXIT_FAILURE);
-    }
+    }*/
 
     struct sigaction sa;
     sa.sa_handler = signal_handler;
@@ -136,6 +137,8 @@ void run_master_loop(int num_players, int* player_read_fds, game_sync_t * game_s
     int players_blocked[9] = {0};
 
     while(1){
+
+        sigprocmask(SIG_BLOCK, &block_mask, NULL);
         if (flag_sigterm) {
             flag_sigterm = 0;
             printf("\n[Master] SIGTERM recibido. Terminando de forma limpia...\n");
@@ -197,6 +200,8 @@ void run_master_loop(int num_players, int* player_read_fds, game_sync_t * game_s
 
         int ready = pselect(max_fd + 1, &read_fds, NULL, NULL, &ts, &empty_mask);
 
+        sigprocmask(SIG_UNBLOCK, &block_mask, NULL);
+
         if(ready == -1) {
             if (errno == EINTR) {
                 continue;
@@ -244,10 +249,10 @@ void run_master_loop(int num_players, int* player_read_fds, game_sync_t * game_s
                         sem_post(&game_sync->state_mutex);
                         sem_post(&game_sync->writer_gate);
 
-                        sigprocmask(SIG_UNBLOCK, &block_mask, NULL);
+                        //sigprocmask(SIG_UNBLOCK, &block_mask, NULL);
 
                         //Semaforos para indicar a la vista que hay cambios
-                        if (has_view) {
+                        if (has_view && was_valid) {
                             sem_post(&game_sync->view_changed);
                             
                             if (wait_view_done(game_sync) == -1) {
@@ -258,7 +263,7 @@ void run_master_loop(int num_players, int* player_read_fds, game_sync_t * game_s
 
                         usleep(delay * 1000);
 
-                        sigprocmask(SIG_BLOCK, &block_mask, NULL);
+                        //sigprocmask(SIG_BLOCK, &block_mask, NULL);
 
                         if(was_valid){
                             last_valid_move_time = time(NULL);
