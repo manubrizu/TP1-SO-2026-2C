@@ -52,6 +52,13 @@ void print_game_state(game_state_t *state) {
 
     // marco tablero
     WINDOW *board_win = newwin(board_h + 2, board_w + 2, start_y - 1, start_x - 1);
+
+    if (board_win == NULL) {
+        mvprintw(0, 0, "Terminal demasiado pequena para mostrar el tablero");
+        refresh();
+        return;
+    }
+
     wbkgd(board_win, COLOR_PAIR(13)); 
     box(board_win, 0, 0);
 

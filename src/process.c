@@ -46,6 +46,8 @@ void create_player(const char *path, int player_id, int width, int height, int *
     }
 
     strncpy(game_state->players[player_id].name, path, PLAYER_NAME_LEN-1);
+    game_state->players[player_id].name[PLAYER_NAME_LEN - 1] = '\0';
+    
     game_state->players[player_id].is_blocked = false;
     game_state->players[player_id].pid = pid;
     game_state->players[player_id].score = 0;

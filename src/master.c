@@ -7,35 +7,9 @@
 #include "shared_memory.h"
 #include "sync.h"
 #include "process.h"
-
-volatile sig_atomic_t flag_sigterm = 0;
-volatile sig_atomic_t flag_sigusr1 = 0;
-time_t pause_started_at = 0;
-
-void signal_handler(int signum) {
-    if (signum == SIGTERM) {
-        flag_sigterm = 1;
-    } else if (signum == SIGUSR1) {
-        flag_sigusr1 = 1;
-    }
-}
-
-void handle_pause(game_state_t *gs, game_sync_t *sync, time_t *last_valid_move_time) {
-    sem_wait(&sync->writer_gate);
-    sem_wait(&sync->state_mutex);
-
-    gs->is_paused = !gs->is_paused;
-
-    if (gs->is_paused) {
-        pause_started_at = time(NULL);
-    } else {
-        time_t paused_duration = time(NULL) - pause_started_at;
-        *last_valid_move_time += paused_duration;
-    }
-
-    sem_post(&sync->state_mutex);
-    sem_post(&sync->writer_gate);
-}
+#include "game_logic.h"
+#include "signals.h"
+#include "config.h"
 
 void handle_shutdown(game_state_t *gs, game_sync_t *sync, int num_players) {
     sem_wait(&sync->writer_gate);
@@ -62,50 +36,9 @@ void handle_shutdown(game_state_t *gs, game_sync_t *sync, int num_players) {
     }
 }
 
-bool validate_movement(game_state_t * game_state, int player_id, unsigned char movement){
-
-    if(movement > 7){
-        game_state->players[player_id].cont_inv_moves++;
-        return false;
-    }
-
-    int dx[8] = {0, 1, 1, 1, 0, -1, -1, -1};
-    int dy[8] = {-1, -1, 0, 1, 1, 1, 0, -1};
-
-    int curr_x = game_state->players[player_id].x;
-    int curr_y = game_state->players[player_id].y;
-
-    int new_x = curr_x + dx[movement];
-    int new_y = curr_y + dy[movement];
-
-    if(new_x < 0 || new_x >= game_state->width || new_y < 0 || new_y >= game_state->height){
-        game_state->players[player_id].cont_inv_moves++;
-        return false;
-    }
-
-    int idx = new_y * game_state->width + new_x;
-    int cell_value = game_state->board[idx];
-
-    if(cell_value >= 1 && cell_value <= 9){
-        game_state->players[player_id].score += cell_value;
-        game_state->board[idx] = -player_id;
-        game_state->players[player_id].x = new_x;
-        game_state->players[player_id].y = new_y;
-        game_state->players[player_id].cont_valid_moves++;
-        return true;
-    }
-    else{
-        game_state->players[player_id].cont_inv_moves++;
-        return false;
-    }
-}
-
 void run_master_loop(int num_players, int* player_read_fds, game_sync_t * game_sync, game_state_t* game_state, int timeout, int delay, bool has_view){
     sigset_t block_mask, empty_mask;
-    sigemptyset(&block_mask);
-    sigaddset(&block_mask, SIGTERM);
-    sigaddset(&block_mask, SIGUSR1);
-    sigemptyset(&empty_mask);
+    build_signal_masks(&block_mask, &empty_mask);
 
     /*
     if (sigprocmask(SIG_BLOCK, &block_mask, NULL) == -1) {
@@ -113,19 +46,10 @@ void run_master_loop(int num_players, int* player_read_fds, game_sync_t * game_s
         exit(EXIT_FAILURE);
     }*/
 
-    struct sigaction sa;
-    sa.sa_handler = signal_handler;
-    sigemptyset(&sa.sa_mask); // no bloquear otras señales
-    sa.sa_flags = 0;          // sin flags especiales
+    if (setup_game_signals() == -1) {
+        exit(EXIT_FAILURE);
+    }
 
-    if (sigaction(SIGTERM, &sa, NULL) == -1) {
-        perror("Error configurando SIGTERM");
-        exit(EXIT_FAILURE);
-    }
-    if (sigaction(SIGUSR1, &sa, NULL) == -1) {
-        perror("Error configurando SIGUSR1");
-        exit(EXIT_FAILURE);
-    }
     game_state->is_finished = false;
     game_state->is_paused = false;
 
@@ -139,15 +63,13 @@ void run_master_loop(int num_players, int* player_read_fds, game_sync_t * game_s
     while(1){
 
         sigprocmask(SIG_BLOCK, &block_mask, NULL);
-        if (flag_sigterm) {
-            flag_sigterm = 0;
+        if (take_sigterm()) {
             printf("\n[Master] SIGTERM recibido. Terminando de forma limpia...\n");
             handle_shutdown(game_state, game_sync, num_players);
             break;
         }
 
-        if (flag_sigusr1) {
-            flag_sigusr1 = 0;
+        if (take_sigusr1()) {
             handle_pause(game_state, game_sync, &last_valid_move_time);
 
             if (has_view) {
@@ -296,112 +218,14 @@ void run_master_loop(int num_players, int* player_read_fds, game_sync_t * game_s
     }
 }
 
-void generate_board(game_state_t * game_state, int seed, int num_players){
-    srand(seed);
+int main(int argc, char *argv[]) {
+    master_config_t config;
 
-    int total_cells = game_state->width * game_state->height;
+    init_master_config(&config);
+    parse_master_args(argc, argv, &config);
+    print_master_config(&config);
 
-    for(int i = 0; i < total_cells; i++){
-        game_state->board[i] = (rand() % 9) + 1;
-    }
-
-    for(int id = 0; id < num_players; id++){
-        int init_x = (game_state->width / (num_players+1)) * (id+1);
-        int init_y = (game_state->height / (num_players+1)) * (id+1);
-
-        int idx = init_y * game_state->width + init_x;
-
-        game_state->board[idx] = -id;
-        game_state->players[id].x = init_x;
-        game_state->players[id].y = init_y;
-    }
-}
-
-int main(int argc, char *argv[]){
-    int width = 10;
-    int height = 10;
-    int seed = time(NULL);
-    int timeout = 10;
-    int delay = 200;
-    char *view = NULL;
-
-    char * players[9];
-    int num_players = 0;
-
-    for(int i = 1; i < argc; i++){
-        if(strcmp(argv[i], "-p") == 0){
-            while(i+1 < argc && argv[i+1][0] != '-' && num_players < 9){
-                players[num_players] = argv[i+1];
-                num_players++;
-                i++;
-            }
-        }
-        else if(strcmp(argv[i], "-w") == 0 && i+1 < argc){
-            if (argv[i+1][0] == '-') {
-                fprintf(stderr, "Error: Falta el valor para -w\n");
-                exit(1);
-            }
-            width = atoi(argv[++i]);
-            if (width < 10) width = 10;
-        }
-        else if(strcmp(argv[i], "-h") == 0 && i+1 < argc){
-            if (argv[i+1][0] == '-') {
-                fprintf(stderr, "Error: Falta el valor para -h\n");
-                exit(1);
-            }
-            height = atoi(argv[++i]);
-            if (height < 10) height = 10;
-        }
-        else if(strcmp(argv[i], "-t") == 0 && i+1 < argc){
-            if (argv[i+1][0] == '-') {
-                fprintf(stderr, "Error: Falta el valor para -t\n");
-                exit(1);
-            }
-            timeout = atoi(argv[++i]);
-            if (timeout <= 0) timeout = 10;
-        }
-        else if(strcmp(argv[i], "-s") == 0 && i+1 < argc){
-            if (argv[i+1][0] == '-') {
-                fprintf(stderr, "Error: Falta el valor para -s\n");
-                exit(1);
-            }
-            seed = atoi(argv[++i]);
-            if (seed <= 0) seed = time(NULL);
-        }
-        else if(strcmp(argv[i], "-d") == 0 && i+1 < argc){
-            if (argv[i+1][0] == '-') {
-                fprintf(stderr, "Error: Falta el valor para -d\n");
-                exit(1);
-            }
-            delay = atoi(argv[++i]);
-            if (delay <= 0) delay = 200;
-        }
-        else if (strcmp(argv[i], "-v") == 0 && i + 1 < argc) {
-            if (argv[i+1][0] == '-') {
-                fprintf(stderr, "Error: Falta la ruta para -v\n");
-                exit(1);
-            }
-            view = argv[++i];
-        }
-    }
-
-    if(num_players == 0){
-        fprintf(stderr, "Error: Faltan jugadores\n");
-        exit(1);
-    }
-
-
-    printf("Todos los argumentos recibidos correctamente\n");
-
-    printf("Tablero: %dx%d | Delay: %dms | Timeout: %ds | Seed: %u\n", width, height, delay, timeout, seed);
-    printf("Vista: %s\n", view ? view : "Sin vista");
-    printf("Jugadores (%d): ", num_players);
-    for (int j = 0; j < num_players; j++) {
-        printf("%s ", players[j]);
-    }
-    printf("\n");
-
-    size_t game_state_size = sizeof(game_state_t) + (width * height);
+    size_t game_state_size = sizeof(game_state_t) + (config.width * config.height);
 
     game_state_t *game_state = create_shared_memory(GAME_STATE_SHM, game_state_size);
     printf("Memoria /game_state creada correctamente\n");
@@ -411,39 +235,38 @@ int main(int argc, char *argv[]){
 
     init_sync_memory(game_sync);
 
-    game_state->width = width;
-    game_state->height = height;
+    game_state->width = config.width;
+    game_state->height = config.height;
     game_state->is_finished = false;
     game_state->is_paused = false;
-    game_state->num_players = num_players;
+    game_state->num_players = config.num_players;
 
-    generate_board(game_state, seed, num_players);
+    generate_board(game_state, config.seed, config.num_players);
 
-    if(view == NULL){
+    if (config.view == NULL) {
         printf("Ejecutando sin vista.\n");
-    }
-    else{
+    } 
+    else {
         printf("Creando proceso vista.\n");
-        create_view(view, width, height);
+        create_view(config.view, config.width, config.height);
     }
 
-    int player_read_fds[9];
+    int player_read_fds[MAX_PLAYERS];
 
-    for(int i = 0; i < num_players; i++){
-        printf("Posiciones iniciales: %d %d", game_state->players[i].x, game_state->players[i].x);
+    for (int i = 0; i < config.num_players; i++) {
+        printf("Posiciones iniciales: %d %d\n", game_state->players[i].x, game_state->players[i].y);
 
-        create_player(players[i], i, width, height, &player_read_fds[i], game_state);
+        create_player(config.players[i], i, config.width, config.height, &player_read_fds[i], game_state);
 
         printf("Jugador ID %d creado, FD de lectura de master: %d\n", i, player_read_fds[i]);
     }
 
-
-    run_master_loop(num_players, player_read_fds, game_sync, game_state, timeout, delay, view != NULL);
+    run_master_loop(config.num_players, player_read_fds, game_sync, game_state, config.timeout, config.delay, config.view != NULL);
 
     munmap(game_state, game_state_size);
     munmap(game_sync, sizeof(game_sync_t));
 
-    shm_unlink(GAME_STATE_SHM); //por si quedo de una corrida anterior que crasheo
+    shm_unlink(GAME_STATE_SHM);
     shm_unlink(GAME_SYNC_SHM);
 
     return 0;
