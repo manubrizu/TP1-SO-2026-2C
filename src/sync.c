@@ -2,6 +2,21 @@
 
 #include "sync.h"
 
+void init_sync_memory(game_sync_t *sync) {
+    sem_init(&sync->view_changed, 1, 0);
+    sem_init(&sync->view_done, 1, 0);
+
+    sem_init(&sync->writer_gate, 1, 1);
+    sem_init(&sync->state_mutex, 1, 1);
+    sem_init(&sync->readers_mutex, 1, 1);
+
+    sync->readers = 0;
+
+    for (int i = 0; i < MAX_PLAYERS; i++) {
+        sem_init(&sync->player_turn[i], 1, 1);
+    }
+}
+
 static int safe_sem_wait(sem_t *sem) {
     int result;
 

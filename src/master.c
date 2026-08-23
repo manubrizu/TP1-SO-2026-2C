@@ -55,7 +55,7 @@ void init_sync_memory(game_sync_t *sync){
     sync->readers = 0;
 
     //Semaforos players
-    for (int i = 0; i < 9; i++) {
+    for (int i = 0; i < MAX_PLAYERS; i++) {
         sem_init(&sync->player_turn[i], 1, 1);
     }
 

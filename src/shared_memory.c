@@ -1,9 +1,37 @@
 #include <stdio.h>
+#include <stdlib.h>
 #include <fcntl.h>
 #include <unistd.h>
 #include <sys/mman.h>
 
 #include "shared_memory.h"
+
+void *create_shared_memory(const char *name, size_t size) {
+    int fd = shm_open(name, O_CREAT | O_RDWR, 0666);
+
+    if (fd == -1) {
+        perror("Error al ejecutar shm_open");
+        exit(EXIT_FAILURE);
+    }
+
+    if (ftruncate(fd, size) == -1) {
+        perror("Error al ejecutar ftruncate");
+        close(fd);
+        exit(EXIT_FAILURE);
+    }
+
+    void *ptr = mmap(NULL, size, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
+
+    if (ptr == MAP_FAILED) {
+        perror("Error al ejecutar mmap");
+        close(fd);
+        exit(EXIT_FAILURE);
+    }
+
+    close(fd);
+
+    return ptr;
+}
 
 int connect_game_memory(game_memory_t *memory, unsigned short width, unsigned short height) {
 
