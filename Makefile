@@ -10,8 +10,8 @@ player: src/player.c src/shared_memory.c src/sync.c
 view: src/view.c src/shared_memory.c src/sync.c
 	$(CC) $(CFLAGS) src/view.c src/shared_memory.c src/sync.c -o view -pthread -lncurses
 
-master: src/master.c
-	$(CC) $(CFLAGS) src/master.c -o master -pthread
+master: src/master.c src/shared_memory.c src/sync.c src/process.c
+	$(CC) $(CFLAGS) src/master.c src/shared_memory.c src/sync.c src/process.c -o master -pthread
 
 clean:
 	rm -f player view master

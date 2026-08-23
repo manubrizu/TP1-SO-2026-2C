@@ -1,0 +1,72 @@
+#include <stdio.h>
+#include <stdlib.h>
+#include <unistd.h>
+#include <sys/types.h>
+
+#include "process.h"
+
+void create_player(const char *path, int player_id, int width, int height, int *master_read_fd) {
+    int pfd[2];
+
+    if (pipe(pfd) == -1) {
+        perror("Error al crear el pipe");
+        exit(EXIT_FAILURE);
+    }
+
+    pid_t pid = fork();
+
+    if (pid == -1) {
+        perror("Error en fork");
+        exit(EXIT_FAILURE);
+    }
+
+    if (pid == 0) {
+        close(pfd[0]);
+
+        if (dup2(pfd[1], STDOUT_FILENO) == -1) {
+            perror("Error en dup2");
+            exit(EXIT_FAILURE);
+        }
+
+        close(pfd[1]);
+
+        char w_str[12], h_str[12], id_str[12];
+
+        sprintf(w_str, "%d", width);
+        sprintf(h_str, "%d", height);
+        sprintf(id_str, "%d", player_id);
+
+        char *args[] = {(char *) path, w_str, h_str, id_str, NULL};
+
+        execv(path, args);
+
+        perror("Error al ejecutar execv");
+        exit(EXIT_FAILURE);
+    }
+
+    close(pfd[1]);
+    *master_read_fd = pfd[0];
+}
+
+void create_view(const char *path, int width, int height) {
+    pid_t pid = fork();
+
+    if (pid == -1) {
+        perror("Error en fork para la vista");
+        exit(EXIT_FAILURE);
+    }
+
+    if (pid == 0) {
+        char w_str[12], h_str[12];
+
+        sprintf(w_str, "%d", width);
+        sprintf(h_str, "%d", height);
+
+        char *args[] = {(char *) path, w_str, h_str, NULL};
+
+        execv(path, args);
+
+        perror("Error al ejecutar execv de la vista");
+        exit(EXIT_FAILURE);
+    }
+}

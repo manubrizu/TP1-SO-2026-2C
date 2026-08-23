@@ -1,7 +1,11 @@
 #include <signal.h>
 #include <errno.h>
 #include <sys/wait.h>
+
 #include "game.h"
+#include "shared_memory.h"
+#include "sync.h"
+#include "process.h"
 
 volatile sig_atomic_t flag_sigterm = 0;
 volatile sig_atomic_t flag_sigusr1 = 0;
@@ -12,121 +16,6 @@ void signal_handler(int signum) {
         flag_sigterm = 1;
     } else if (signum == SIGUSR1) {
         flag_sigusr1 = 1;
-    }
-}
-
-//PERMITE CREAR MEMORIA COMPARTIDA
-void * create_shared_memory(const char * name, size_t size){
-
-    int fd = shm_open(name, O_CREAT | O_RDWR, 0666); //Permisos de lectura y escritura
-    if (fd == -1) {
-        perror("Error al ejecutar shm_open");
-        exit(EXIT_FAILURE);
-    }
-
-    if (ftruncate(fd, size) == -1) {  //crear la memoria con el tamaño correspondiente
-        perror("Error al ejecutar ftruncate");
-        exit(EXIT_FAILURE);
-    }
-
-    void* ptr = mmap(NULL, size, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);  //mapeo de memoria
-    if (ptr == MAP_FAILED) {
-        perror("Error al ejecutar mmap");
-        exit(EXIT_FAILURE);
-    }
-
-    close(fd);
-
-    return ptr;
-
-}
-
-//INICIA LOS SEMAFOROS
-void init_sync_memory(game_sync_t *sync){
-
-    //Semaforos vista
-    sem_init(&sync->view_changed, 1, 0);
-    sem_init(&sync->view_done, 1, 0);
-
-    //Semaforos escritura/lectura
-    sem_init(&sync->writer_gate, 1, 1);
-    sem_init(&sync->state_mutex, 1, 1);
-    sem_init(&sync->readers_mutex, 1, 1);
-    sync->readers = 0;
-
-    //Semaforos players
-    for (int i = 0; i < MAX_PLAYERS; i++) {
-        sem_init(&sync->player_turn[i], 1, 1);
-    }
-
-    printf("Semaforos inicializados\n");
-}
-
-void create_player(const char * path, int player_id, int width, int height, int* master_read_fd){
-    int pfd[2]; 
-
-    if(pipe(pfd) == -1){
-        perror("Error al crear el pipe");
-        exit(EXIT_FAILURE);
-    }
-
-    pid_t pid = fork();
-    if (pid == -1) {
-        perror("Error en fork");
-        exit(EXIT_FAILURE);
-    }
-
-    if(pid == 0){
-        close(pfd[0]); //Cierra extremo de lectura del player
-
-        if (dup2(pfd[1], STDOUT_FILENO) == -1) { //Redirigir el extremo de escritura de player a fd 1
-            perror("Error en dup2");
-            exit(EXIT_FAILURE);
-        }
-        close(pfd[1]);  //Una vez duplicado, cerramos el extremo de escritura original
-
-
-        //Argumentos para el exec
-        char w_str[12], h_str[12], id_str[12];
-        sprintf(w_str, "%d", width);
-        sprintf(h_str, "%d", height);
-        sprintf(id_str, "%d", player_id);
-
-        char *args[] = {(char*)path, w_str, h_str, id_str, NULL};
-
-        execv(path, args);
-
-        perror("Error al ejecutar execv"); //error si el exec retorna
-        exit(EXIT_FAILURE);
-    }
-    else{
-        close(pfd[1]);  //cerramos extremo de escritura del padre (master)
-        *master_read_fd = pfd[0];  //guardamos fd de lectura para el master
-    }
-
-
-}
-
-void create_view(const char * path, int width, int height){
-    pid_t pid = fork();
-
-    if (pid == -1) {
-        perror("Error en fork para la vista");
-        exit(EXIT_FAILURE);
-    }
-
-    if(pid == 0){
-        //Argumentos vista
-        char w_str[12], h_str[12];
-        sprintf(w_str, "%d", width);
-        sprintf(h_str, "%d", height);
-
-        char *args[] = {(char*)path, w_str, h_str, NULL};
-
-        execv(path, args);
-
-        perror("Error al ejecutar execv de la vista");
-        exit(EXIT_FAILURE);
     }
 }
 
@@ -175,7 +64,6 @@ void handle_shutdown(game_state_t *gs, game_sync_t *sync, int num_players) {
 }
 
 int main(int argc, char *argv[]){
-    
     int width = 10;
     int height = 10;
     int seed = time(NULL);
