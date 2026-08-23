@@ -11,30 +11,7 @@
 #include "signals.h"
 #include "config.h"
 
-void handle_shutdown(game_state_t *gs, game_sync_t *sync, int num_players) {
-    sem_wait(&sync->writer_gate);
-    sem_wait(&sync->state_mutex);
-    gs->is_finished = true;
-    sem_post(&sync->state_mutex);
-    sem_post(&sync->writer_gate);
 
-    // liberar a jugadores y vista si estan esperando en semaforos
-    // para que puedan chequear is_finished y salir solos
-    for (int i = 0; i < num_players; i++) {
-        sem_post(&sync->player_turn[i]);
-    }
-    sem_post(&sync->view_changed);
-
-    int status;
-    pid_t pid;
-    while ((pid = wait(&status)) > 0) {
-        if (WIFEXITED(status)) {
-            printf("Proceso %d finalizó con código %d\n", pid, WEXITSTATUS(status));
-        } else if (WIFSIGNALED(status)) {
-            printf("Proceso %d terminado por señal %d\n", pid, WTERMSIG(status));
-        }
-    }
-}
 
 void run_master_loop(int num_players, int* player_read_fds, game_sync_t * game_sync, game_state_t* game_state, int timeout, int delay, bool has_view){
     sigset_t block_mask, empty_mask;

@@ -79,3 +79,64 @@ void handle_pause(game_state_t *game_state, game_sync_t *game_sync, time_t *last
     sem_post(&game_sync->state_mutex);
     sem_post(&game_sync->writer_gate);
 }
+
+void handle_shutdown(game_state_t *gs, game_sync_t *sync, int num_players) {
+    sem_wait(&sync->writer_gate);
+    sem_wait(&sync->state_mutex);
+    gs->is_finished = true;
+    sem_post(&sync->state_mutex);
+    sem_post(&sync->writer_gate);
+
+    // liberar a jugadores y vista si estan esperando en semaforos
+    // para que puedan chequear is_finished y salir solos
+    for (int i = 0; i < num_players; i++) {
+        sem_post(&sync->player_turn[i]);
+    }
+    sem_post(&sync->view_changed);
+
+    typedef struct {
+        pid_t pid;
+        int status;
+        int player_id; // -1 si es la vista
+    } exited_process_t; //struct para procesos terminados
+
+    exited_process_t results[10]; 
+    int exited_count = 0;
+
+    int status;
+    pid_t pid;
+
+    while ((pid = wait(&status)) > 0) {
+        int id = -1;
+        for (int i = 0; i < num_players; i++) {
+            if (gs->players[i].pid == pid) {
+                id = i;
+                break;
+            }
+        }
+        results[exited_count].pid = pid;
+        results[exited_count].status = status;
+        results[exited_count].player_id = id;
+        exited_count++;
+    }
+
+    for (int i = 0; i < exited_count; i++) {
+        pid_t p = results[i].pid;
+        int st = results[i].status;
+        int id = results[i].player_id;
+
+        if (WIFEXITED(st)) {
+            if (id != -1) {
+                printf("Player player (%d) exited (%d) with a score of %u / %u / %u\n", id, WEXITSTATUS(st), gs->players[id].score, gs->players[id].cont_valid_moves, gs->players[id].cont_inv_moves);
+            } else {
+                printf("View process (PID %d) exited (%d)\n", p, WEXITSTATUS(st));
+            }
+        } else if (WIFSIGNALED(st)) {
+            if (id != -1) {
+                printf("Player player (%d) terminated by signal (%d) with a score of %u / %u / %u\n", id, WTERMSIG(st), gs->players[id].score, gs->players[id].cont_valid_moves, gs->players[id].cont_inv_moves);
+            } else {
+                printf("View process (PID %d) terminated by signal (%d)\n", p, WTERMSIG(st));
+            }
+        }
+    }
+}
