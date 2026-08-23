@@ -1,13 +1,19 @@
-#include <stdio.h>
-#include <stdlib.h>
-#include <sys/mman.h>
-#include <sys/stat.h>
-#include <fcntl.h>
-#include <unistd.h>
-#include <string.h>
-#include <time.h>
-
+#include <signal.h>
+#include <errno.h>
+#include <sys/wait.h>
 #include "game.h"
+
+volatile sig_atomic_t flag_sigterm = 0;
+volatile sig_atomic_t flag_sigusr1 = 0;
+time_t pause_started_at = 0;
+
+void signal_handler(int signum) {
+    if (signum == SIGTERM) {
+        flag_sigterm = 1;
+    } else if (signum == SIGUSR1) {
+        flag_sigusr1 = 1;
+    }
+}
 
 //PERMITE CREAR MEMORIA COMPARTIDA
 void * create_shared_memory(const char * name, size_t size){
@@ -124,6 +130,50 @@ void create_view(const char * path, int width, int height){
     }
 }
 
+void handle_pause(game_state_t *gs, game_sync_t *sync, time_t *last_valid_move_time) {
+    sem_wait(&sync->writer_gate);
+    sem_wait(&sync->state_mutex);
+
+    gs->is_paused = !gs->is_paused;
+
+    if (gs->is_paused) {
+        pause_started_at = time(NULL);
+    } else {
+        time_t paused_duration = time(NULL) - pause_started_at;
+        *last_valid_move_time += paused_duration;
+    }
+
+    sem_post(&sync->state_mutex);
+    sem_post(&sync->writer_gate);
+
+    printf("\n[Master] Juego %s\n", gs->is_paused ? "PAUSADO" : "EN CURSO");
+}
+
+void handle_shutdown(game_state_t *gs, game_sync_t *sync, int num_players) {
+    sem_wait(&sync->writer_gate);
+    sem_wait(&sync->state_mutex);
+    gs->is_finished = true;
+    sem_post(&sync->state_mutex);
+    sem_post(&sync->writer_gate);
+
+    // liberar a jugadores y vista si estan esperando en semaforos
+    // para que puedan chequear is_finished y salir solos
+    for (int i = 0; i < num_players; i++) {
+        sem_post(&sync->player_turn[i]);
+    }
+    sem_post(&sync->view_changed);
+
+    int status;
+    pid_t pid;
+    while ((pid = wait(&status)) > 0) {
+        if (WIFEXITED(status)) {
+            printf("Proceso %d finalizó con código %d\n", pid, WEXITSTATUS(status));
+        } else if (WIFSIGNALED(status)) {
+            printf("Proceso %d terminado por señal %d\n", pid, WTERMSIG(status));
+        }
+    }
+}
+
 int main(int argc, char *argv[]){
     
     int width = 10;
@@ -235,8 +285,79 @@ int main(int argc, char *argv[]){
         printf("Jugador ID %d creado, FD de lectura de master: %d\n", i, player_read_fds[i]);
     }
 
-    munmap(game_state, sizeof(game_state_t) + width * height);
+    sigset_t block_mask, empty_mask;
+    sigemptyset(&block_mask);
+    sigaddset(&block_mask, SIGTERM);
+    sigaddset(&block_mask, SIGUSR1);
+    sigemptyset(&empty_mask);
+
+    if (sigprocmask(SIG_BLOCK, &block_mask, NULL) == -1) {
+        perror("Error en sigprocmask");
+        exit(EXIT_FAILURE);
+    }
+
+    struct sigaction sa;
+    sa.sa_handler = signal_handler;
+    sigemptyset(&sa.sa_mask); // no bloquear otras señales
+    sa.sa_flags = 0;          // sin flags especiales
+
+    if (sigaction(SIGTERM, &sa, NULL) == -1) {
+        perror("Error configurando SIGTERM");
+        exit(EXIT_FAILURE);
+    }
+    if (sigaction(SIGUSR1, &sa, NULL) == -1) {
+        perror("Error configurando SIGUSR1");
+        exit(EXIT_FAILURE);
+    }
+
+    game_state->is_finished = false;
+    game_state->is_paused = false;
+
+    time_t last_valid_move_time = time(NULL);
+
+    printf("\nMaster vivo y esperando señales... (Mi PID es %d)\n", getpid());
+
+    while (1) {
+        if (flag_sigterm) {
+            flag_sigterm = 0;
+            printf("\n[Master] SIGTERM recibido. Terminando de forma limpia...\n");
+            handle_shutdown(game_state, game_sync, num_players);
+            break;
+        }
+
+        if (flag_sigusr1) {
+            flag_sigusr1 = 0;
+            handle_pause(game_state, game_sync, &last_valid_move_time);
+        }
+
+        if (game_state->is_finished) break;
+
+        struct timespec ts;
+        ts.tv_sec = 0;
+        ts.tv_nsec = 100 * 1000000; // 100ms (hay hacer trade-off entre baja latencia y chequear con frecuencia)
+
+        int ready = pselect(0, NULL, NULL, NULL, &ts, &empty_mask);
+
+        if (ready == -1 && errno != EINTR) {
+            perror("pselect");
+            break;
+        }
+
+        if (game_state->is_paused) continue;
+
+        if (!game_state->is_paused &&
+            time(NULL) - last_valid_move_time >= timeout) {
+            printf("\n[Master] Timeout sin movimientos válidos. Terminando...\n");
+            handle_shutdown(game_state, game_sync, num_players);
+            break;
+        }
+    }
+
+    munmap(game_state, game_state_size);
     munmap(game_sync, sizeof(game_sync_t));
+
+    shm_unlink(GAME_STATE_SHM); //por si quedo de una corrida anterior que crasheo
+    shm_unlink(GAME_SYNC_SHM);
 
     return 0;
 }
