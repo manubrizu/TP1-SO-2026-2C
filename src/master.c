@@ -1,6 +1,7 @@
 #include <signal.h>
 #include <errno.h>
 #include <sys/wait.h>
+#include <sys/select.h>
 
 #include "game.h"
 #include "shared_memory.h"
@@ -59,6 +60,135 @@ void handle_shutdown(game_state_t *gs, game_sync_t *sync, int num_players) {
             printf("Proceso %d finalizó con código %d\n", pid, WEXITSTATUS(status));
         } else if (WIFSIGNALED(status)) {
             printf("Proceso %d terminado por señal %d\n", pid, WTERMSIG(status));
+        }
+    }
+}
+
+void run_master_loop(int num_players, int* player_read_fds, game_sync_t * game_sync, game_state_t* game_state, int timeout){
+    sigset_t block_mask, empty_mask;
+    sigemptyset(&block_mask);
+    sigaddset(&block_mask, SIGTERM);
+    sigaddset(&block_mask, SIGUSR1);
+    sigemptyset(&empty_mask);
+
+    if (sigprocmask(SIG_BLOCK, &block_mask, NULL) == -1) {
+        perror("Error en sigprocmask");
+        exit(EXIT_FAILURE);
+    }
+
+    struct sigaction sa;
+    sa.sa_handler = signal_handler;
+    sigemptyset(&sa.sa_mask); // no bloquear otras señales
+    sa.sa_flags = 0;          // sin flags especiales
+
+    if (sigaction(SIGTERM, &sa, NULL) == -1) {
+        perror("Error configurando SIGTERM");
+        exit(EXIT_FAILURE);
+    }
+    if (sigaction(SIGUSR1, &sa, NULL) == -1) {
+        perror("Error configurando SIGUSR1");
+        exit(EXIT_FAILURE);
+    }
+    game_state->is_finished = false;
+    game_state->is_paused = false;
+
+    time_t last_valid_move_time = time(NULL);
+
+    printf("\nMaster vivo y esperando señales... (Mi PID es %d)\n", getpid());
+
+    int last_served_player = -1;
+    int players_blocked[9] = {0};
+
+    while(1){
+        if (flag_sigterm) {
+            flag_sigterm = 0;
+            printf("\n[Master] SIGTERM recibido. Terminando de forma limpia...\n");
+            handle_shutdown(game_state, game_sync, num_players);
+            break;
+        }
+
+        if (flag_sigusr1) {
+            flag_sigusr1 = 0;
+            handle_pause(game_state, game_sync, &last_valid_move_time);
+        }
+
+        if (game_state->is_finished) break;
+
+        //FDs para pselect
+        fd_set read_fds;
+        FD_ZERO(&read_fds);
+        int max_fd = -1;
+        int active_players = 0;
+
+        for(int i = 0; i < num_players; i++){
+            if(!players_blocked[i]){
+                FD_SET(player_read_fds[i], &read_fds);
+                if(player_read_fds[i] > max_fd){
+                    max_fd = player_read_fds[i];
+                }
+                active_players++;
+            }
+        }
+
+        if(active_players == 0){
+            printf("Todos los jugadores están bloqueados\n");
+            break;
+        }
+
+        struct timespec ts;
+        ts.tv_sec = 0;
+        ts.tv_nsec = 100 * 1000000; // 100ms (hay hacer trade-off entre baja latencia y chequear con frecuencia)
+
+        int ready = pselect(max_fd + 1, &read_fds, NULL, NULL, &ts, &empty_mask);
+
+        if (ready == -1 && errno != EINTR) {
+            perror("pselect");
+            break;
+        }
+
+        if(game_state->is_paused) continue;
+
+        if (!game_state->is_paused &&
+            time(NULL) - last_valid_move_time >= timeout) {
+            printf("\n[Master] Timeout sin movimientos válidos. Terminando...\n");
+            handle_shutdown(game_state, game_sync, num_players);
+            break;
+        }
+        
+        //Lectura de players con politica round robin
+        if(ready > 0){
+            int start_idx = (last_served_player + 1) % num_players; //para evitar el sesgo
+
+            for(int step = 0; step < num_players; step++){
+                int i = (start_idx + step) % num_players;
+
+                if(!players_blocked[i] && FD_ISSET(player_read_fds[i], &read_fds)){
+                    unsigned char movement;
+
+                    ssize_t bytes_read = read(player_read_fds[i], &movement, sizeof(unsigned char)); //lee movimiento enviado por el jugador i
+
+
+                    if(bytes_read > 0){
+                        printf("Movimiento %d recibido del jugador ID %d\n", movement, i);
+
+                        //Logica de validaciones y semaforos
+
+
+                        last_valid_move_time = time(NULL);
+                        sem_post(&game_sync->player_turn[i]);
+
+                        last_served_player = i;
+                        break;
+                    }
+                    else if(bytes_read == 0){
+                        printf("Jugador ID %d cerro el pipe, registrado como bloqueado\n", i);
+
+                        players_blocked[i] = 1;
+
+                        game_state->players[i].is_blocked = true;
+                    }
+                }
+            }
         }
     }
 }
@@ -173,73 +303,8 @@ int main(int argc, char *argv[]){
         printf("Jugador ID %d creado, FD de lectura de master: %d\n", i, player_read_fds[i]);
     }
 
-    sigset_t block_mask, empty_mask;
-    sigemptyset(&block_mask);
-    sigaddset(&block_mask, SIGTERM);
-    sigaddset(&block_mask, SIGUSR1);
-    sigemptyset(&empty_mask);
 
-    if (sigprocmask(SIG_BLOCK, &block_mask, NULL) == -1) {
-        perror("Error en sigprocmask");
-        exit(EXIT_FAILURE);
-    }
-
-    struct sigaction sa;
-    sa.sa_handler = signal_handler;
-    sigemptyset(&sa.sa_mask); // no bloquear otras señales
-    sa.sa_flags = 0;          // sin flags especiales
-
-    if (sigaction(SIGTERM, &sa, NULL) == -1) {
-        perror("Error configurando SIGTERM");
-        exit(EXIT_FAILURE);
-    }
-    if (sigaction(SIGUSR1, &sa, NULL) == -1) {
-        perror("Error configurando SIGUSR1");
-        exit(EXIT_FAILURE);
-    }
-
-    game_state->is_finished = false;
-    game_state->is_paused = false;
-
-    time_t last_valid_move_time = time(NULL);
-
-    printf("\nMaster vivo y esperando señales... (Mi PID es %d)\n", getpid());
-
-    while (1) {
-        if (flag_sigterm) {
-            flag_sigterm = 0;
-            printf("\n[Master] SIGTERM recibido. Terminando de forma limpia...\n");
-            handle_shutdown(game_state, game_sync, num_players);
-            break;
-        }
-
-        if (flag_sigusr1) {
-            flag_sigusr1 = 0;
-            handle_pause(game_state, game_sync, &last_valid_move_time);
-        }
-
-        if (game_state->is_finished) break;
-
-        struct timespec ts;
-        ts.tv_sec = 0;
-        ts.tv_nsec = 100 * 1000000; // 100ms (hay hacer trade-off entre baja latencia y chequear con frecuencia)
-
-        int ready = pselect(0, NULL, NULL, NULL, &ts, &empty_mask);
-
-        if (ready == -1 && errno != EINTR) {
-            perror("pselect");
-            break;
-        }
-
-        if (game_state->is_paused) continue;
-
-        if (!game_state->is_paused &&
-            time(NULL) - last_valid_move_time >= timeout) {
-            printf("\n[Master] Timeout sin movimientos válidos. Terminando...\n");
-            handle_shutdown(game_state, game_sync, num_players);
-            break;
-        }
-    }
+    run_master_loop(num_players, player_read_fds, game_sync, game_state, timeout);
 
     munmap(game_state, game_state_size);
     munmap(game_sync, sizeof(game_sync_t));
