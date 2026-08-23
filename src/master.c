@@ -64,7 +64,45 @@ void handle_shutdown(game_state_t *gs, game_sync_t *sync, int num_players) {
     }
 }
 
-void run_master_loop(int num_players, int* player_read_fds, game_sync_t * game_sync, game_state_t* game_state, int timeout){
+bool validate_movement(game_state_t * game_state, int player_id, unsigned char movement){
+
+    if(movement > 7){
+        game_state->players[player_id].cont_inv_moves++;
+        return false;
+    }
+
+    int dx[8] = {0, 1, 1, 1, 0, -1, -1, -1};
+    int dy[8] = {-1, -1, 0, 1, 1, 1, 0, -1};
+
+    int curr_x = game_state->players[player_id].x;
+    int curr_y = game_state->players[player_id].y;
+
+    int new_x = curr_x + dx[movement];
+    int new_y = curr_y + dy[movement];
+
+    if(new_x < 0 || new_x >= game_state->width || new_y < 0 || new_y >= game_state->height){
+        game_state->players[player_id].cont_inv_moves++;
+        return false;
+    }
+
+    int idx = new_y * game_state->width + new_x;
+    int cell_value = game_state->board[idx];
+
+    if(cell_value >= 1 && cell_value <= 9){
+        game_state->players[player_id].score += cell_value;
+        game_state->board[idx] = -player_id;
+        game_state->players[player_id].x = new_x;
+        game_state->players[player_id].y = new_y;
+        game_state->players[player_id].cont_valid_moves++;
+        return true;
+    }
+    else{
+        game_state->players[player_id].cont_inv_moves++;
+        return false;
+    }
+}
+
+void run_master_loop(int num_players, int* player_read_fds, game_sync_t * game_sync, game_state_t* game_state, int timeout, int delay){
     sigset_t block_mask, empty_mask;
     sigemptyset(&block_mask);
     sigaddset(&block_mask, SIGTERM);
@@ -172,20 +210,47 @@ void run_master_loop(int num_players, int* player_read_fds, game_sync_t * game_s
                         printf("Movimiento %d recibido del jugador ID %d\n", movement, i);
 
                         //Logica de validaciones y semaforos
+                        sem_wait(&game_sync->writer_gate); //frena nuevos lectores
+                        sem_wait(&game_sync->state_mutex); //espera exclusividad 
+
+                        bool was_valid = validate_movement(game_state, i, movement);
 
 
-                        last_valid_move_time = time(NULL);
+                        //Libera protocolo de escritor
+                        sem_post(&game_sync->state_mutex);
+                        sem_post(&game_sync->writer_gate);
+
+
+                        //Semaforos para indicar a la vista que hay cambios
+                        sem_post(&game_sync->view_changed);
+                        sem_wait(&game_sync->view_done);
+
+                        usleep(delay * 1000);
+
+                        if(was_valid){
+                            last_valid_move_time = time(NULL);
+                        }
+
+                        //Destraba al player
                         sem_post(&game_sync->player_turn[i]);
 
-                        last_served_player = i;
+                        last_served_player = i; //round robin
                         break;
                     }
                     else if(bytes_read == 0){
+
+                        sem_wait(&game_sync->writer_gate);
+                        sem_wait(&game_sync->state_mutex);
+                        
+                        game_state->players[i].is_blocked = true;
+                        
+                        sem_post(&game_sync->state_mutex);
+                        sem_post(&game_sync->writer_gate);
+
                         printf("Jugador ID %d cerro el pipe, registrado como bloqueado\n", i);
 
                         players_blocked[i] = 1;
 
-                        game_state->players[i].is_blocked = true;
                     }
                 }
             }
@@ -308,6 +373,14 @@ int main(int argc, char *argv[]){
 
     init_sync_memory(game_sync);
 
+    game_state->width = width;
+    game_state->height = height;
+    game_state->is_finished = false;
+    game_state->is_paused = false;
+    game_state->num_players = num_players;
+
+    generate_board(game_state, seed, num_players);
+
     if(view == NULL){
         printf("Ejecutando sin vista.\n");
     }
@@ -319,14 +392,15 @@ int main(int argc, char *argv[]){
     int player_read_fds[9];
 
     for(int i = 0; i < num_players; i++){
+        printf("Posiciones iniciales: %d %d", game_state->players[i].x, game_state->players[i].x);
+
         create_player(players[i], i, width, height, &player_read_fds[i], game_state);
 
         printf("Jugador ID %d creado, FD de lectura de master: %d\n", i, player_read_fds[i]);
     }
 
-    generate_board(game_state, seed, num_players);
 
-    run_master_loop(num_players, player_read_fds, game_sync, game_state, timeout);
+    run_master_loop(num_players, player_read_fds, game_sync, game_state, timeout, delay);
 
     munmap(game_state, game_state_size);
     munmap(game_sync, sizeof(game_sync_t));
