@@ -1,14 +1,25 @@
+#include <errno.h>
+
 #include "sync.h"
 
-void start_read(game_sync_t *sync) {
+static int safe_sem_wait(sem_t *sem) {
+    int result;
 
-    sem_wait(&sync->writer_gate);
-    sem_wait(&sync->readers_mutex);
+    do {
+        result = sem_wait(sem);
+    } while (result == -1 && errno == EINTR);
+
+    return result;
+}
+
+void start_read(game_sync_t *sync) {
+    safe_sem_wait(&sync->writer_gate);
+    safe_sem_wait(&sync->readers_mutex);
 
     sync->readers++;
 
     if (sync->readers == 1) {
-        sem_wait(&sync->state_mutex);
+        safe_sem_wait(&sync->state_mutex);
     }
 
     sem_post(&sync->readers_mutex);
@@ -16,8 +27,7 @@ void start_read(game_sync_t *sync) {
 }
 
 void end_read(game_sync_t *sync) {
-
-    sem_wait(&sync->readers_mutex);
+    safe_sem_wait(&sync->readers_mutex);
 
     sync->readers--;
 
@@ -29,11 +39,11 @@ void end_read(game_sync_t *sync) {
 }
 
 int wait_player_turn(game_sync_t *sync, unsigned char player_id) {
-    return sem_wait(&sync->player_turn[player_id]);
+    return safe_sem_wait(&sync->player_turn[player_id]);
 }
 
 int wait_view_change(game_sync_t *sync) {
-    return sem_wait(&sync->view_changed);
+    return safe_sem_wait(&sync->view_changed);
 }
 
 int notify_view_done(game_sync_t *sync) {
