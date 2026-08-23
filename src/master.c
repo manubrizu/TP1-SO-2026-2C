@@ -102,7 +102,7 @@ bool validate_movement(game_state_t * game_state, int player_id, unsigned char m
     }
 }
 
-void run_master_loop(int num_players, int* player_read_fds, game_sync_t * game_sync, game_state_t* game_state, int timeout, int delay){
+void run_master_loop(int num_players, int* player_read_fds, game_sync_t * game_sync, game_state_t* game_state, int timeout, int delay, bool has_view){
     sigset_t block_mask, empty_mask;
     sigemptyset(&block_mask);
     sigaddset(&block_mask, SIGTERM);
@@ -151,20 +151,28 @@ void run_master_loop(int num_players, int* player_read_fds, game_sync_t * game_s
         }
 
         if (game_state->is_finished) break;
-
+        
         //FDs para pselect
         fd_set read_fds;
         FD_ZERO(&read_fds);
         int max_fd = -1;
         int active_players = 0;
 
-        for(int i = 0; i < num_players; i++){
-            if(!players_blocked[i]){
-                FD_SET(player_read_fds[i], &read_fds);
-                if(player_read_fds[i] > max_fd){
-                    max_fd = player_read_fds[i];
+        if (!game_state->is_paused) {
+            for (int i = 0; i < num_players; i++) {
+                if (!players_blocked[i]) {
+                    FD_SET(player_read_fds[i], &read_fds);
+                    if (player_read_fds[i] > max_fd) {
+                        max_fd = player_read_fds[i];
+                    }
+                    active_players++;
                 }
-                active_players++;
+            }
+        } else {
+            for (int i = 0; i < num_players; i++) {
+                if (!players_blocked[i]) {
+                    active_players++;
+                }
             }
         }
 
@@ -227,12 +235,17 @@ void run_master_loop(int num_players, int* player_read_fds, game_sync_t * game_s
                         sem_post(&game_sync->state_mutex);
                         sem_post(&game_sync->writer_gate);
 
+                        sigprocmask(SIG_UNBLOCK, &block_mask, NULL);
 
                         //Semaforos para indicar a la vista que hay cambios
-                        sem_post(&game_sync->view_changed);
-                        sem_wait(&game_sync->view_done);
+                        if (has_view) {
+                            sem_post(&game_sync->view_changed);
+                            sem_wait(&game_sync->view_done);
+                        }
 
                         usleep(delay * 1000);
+
+                        sigprocmask(SIG_BLOCK, &block_mask, NULL);
 
                         if(was_valid){
                             last_valid_move_time = time(NULL);
@@ -407,7 +420,7 @@ int main(int argc, char *argv[]){
     }
 
 
-    run_master_loop(num_players, player_read_fds, game_sync, game_state, timeout, delay);
+    run_master_loop(num_players, player_read_fds, game_sync, game_state, timeout, delay, view != NULL);
 
     munmap(game_state, game_state_size);
     munmap(game_sync, sizeof(game_sync_t));
