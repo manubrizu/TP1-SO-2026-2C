@@ -193,6 +193,27 @@ void run_master_loop(int num_players, int* player_read_fds, game_sync_t * game_s
     }
 }
 
+void generate_board(game_state_t * game_state, int seed, int num_players){
+    srand(seed);
+
+    int total_cells = game_state->width * game_state->height;
+
+    for(int i = 0; i < total_cells; i++){
+        game_state->board[i] = (rand() % 9) + 1;
+    }
+
+    for(int id = 0; id < num_players; id++){
+        int init_x = (game_state->width / (num_players+1)) * (id+1);
+        int init_y = (game_state->height / (num_players+1)) * (id+1);
+
+        int idx = init_y * game_state->width + init_x;
+
+        game_state->board[idx] = -id;
+        game_state->players[idx].x = init_x;
+        game_state->players[idx].y = init_y;
+    }
+}
+
 int main(int argc, char *argv[]){
     int width = 10;
     int height = 10;
@@ -298,11 +319,12 @@ int main(int argc, char *argv[]){
     int player_read_fds[9];
 
     for(int i = 0; i < num_players; i++){
-        create_player(players[i], i, width, height, &player_read_fds[i]);
+        create_player(players[i], i, width, height, &player_read_fds[i], game_state);
 
         printf("Jugador ID %d creado, FD de lectura de master: %d\n", i, player_read_fds[i]);
     }
 
+    generate_board(game_state, seed, num_players);
 
     run_master_loop(num_players, player_read_fds, game_sync, game_state, timeout);
 

@@ -4,8 +4,9 @@
 #include <sys/types.h>
 
 #include "process.h"
+#include "game.h"
 
-void create_player(const char *path, int player_id, int width, int height, int *master_read_fd) {
+void create_player(const char *path, int player_id, int width, int height, int *master_read_fd,  game_state_t* game_state) {
     int pfd[2];
 
     if (pipe(pfd) == -1) {
@@ -43,6 +44,13 @@ void create_player(const char *path, int player_id, int width, int height, int *
         perror("Error al ejecutar execv");
         exit(EXIT_FAILURE);
     }
+
+    strncpy(game_state->players[player_id].name, path, PLAYER_NAME_LEN-1);
+    game_state->players[player_id].is_blocked = false;
+    game_state->players[player_id].pid = pid;
+    game_state->players[player_id].score = 0;
+    game_state->players[player_id].cont_valid_moves = 0;
+    game_state->players[player_id].cont_inv_moves = 0;
 
     close(pfd[1]);
     *master_read_fd = pfd[0];
