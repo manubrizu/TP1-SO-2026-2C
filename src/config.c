@@ -63,9 +63,6 @@ void parse_master_args(int argc, char *argv[], master_config_t *config) {
 
             config->width = parse_int(argv[++i], "-w");
 
-            if (config->width < 10) {
-                config->width = 10;                 // TODO: NO TIENE QUE TIRAR ERROR?
-            }
         } else if (strcmp(argv[i], "-h") == 0 && i + 1 < argc) {
             if (argv[i + 1][0] == '-') {
                 fprintf(stderr, "Error: Falta el valor para -h\n");
@@ -74,9 +71,6 @@ void parse_master_args(int argc, char *argv[], master_config_t *config) {
 
             config->height = parse_int(argv[++i], "-h");
 
-            if (config->height < 10) {
-                config->height = 10;                // TODO: NO TIENE QUE TIRAR ERROR?
-            }
         } else if (strcmp(argv[i], "-t") == 0 && i + 1 < argc) {
             if (argv[i + 1][0] == '-') {
                 fprintf(stderr, "Error: Falta el valor para -t\n");
@@ -122,6 +116,11 @@ void parse_master_args(int argc, char *argv[], master_config_t *config) {
             exit(EXIT_FAILURE);
         }
 
+    }
+
+    if (config->width < 10 || config->height < 10) {
+        fprintf(stderr, "Error: Minimal board dimensions: 10x10. Given %dx%d\n", config->width, config->height);
+        exit(EXIT_FAILURE);
     }
 
     if (config->num_players == 0) {
