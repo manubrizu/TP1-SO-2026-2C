@@ -132,11 +132,11 @@ void parse_master_args(int argc, char *argv[], master_config_t *config) {
 void print_master_config(const master_config_t *config) {
     printf("Todos los argumentos recibidos correctamente\n");
 
-    printf("Tablero: %dx%d | Delay: %dms | Timeout: %ds | Seed: %d\n", config->width, config->height, config->delay, config->timeout, config->seed);
+    printf("Width: %d\nHeight: %d\nDelay: %dms\nTimeout: %ds\nSeed: %d\n", config->width, config->height, config->delay, config->timeout, config->seed);
 
-    printf("Vista: %s\n", config->view ? config->view : "Sin vista");
+    printf("View: %s\n", config->view ? config->view : "Sin vista");
 
-    printf("Jugadores (%d): ", config->num_players);
+    printf("Players(%d): ", config->num_players);
 
     for (int i = 0; i < config->num_players; i++) {
         printf("%s ", config->players[i]);

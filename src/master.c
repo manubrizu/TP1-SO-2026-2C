@@ -32,8 +32,6 @@ void run_master_loop(int num_players, int* player_read_fds, game_sync_t * game_s
 
     time_t last_valid_move_time = time(NULL);
 
-    printf("\nMaster vivo y esperando señales... (Mi PID es %d)\n", getpid());
-
     int last_served_player = -1;
     int players_blocked[9] = {0};
 
@@ -41,7 +39,6 @@ void run_master_loop(int num_players, int* player_read_fds, game_sync_t * game_s
 
         sigprocmask(SIG_BLOCK, &block_mask, NULL);
         if (take_sigterm()) {
-            printf("\n[Master] SIGTERM recibido. Terminando de forma limpia...\n");
             handle_shutdown(game_state, game_sync, num_players);
             break;
         }
@@ -56,8 +53,6 @@ void run_master_loop(int num_players, int* player_read_fds, game_sync_t * game_s
                     perror("Error esperando a la vista");
                     break;
                 }
-            } else {
-                printf("[Master] Juego %s\n", game_state->is_paused ? "PAUSADO" : "EN CURSO");
             }
         }
 
@@ -135,14 +130,11 @@ void run_master_loop(int num_players, int* player_read_fds, game_sync_t * game_s
 
 
                     if(bytes_read > 0){
-                        printf("Movimiento %d recibido del jugador ID %d\n", movement, i);
-
                         //Logica de validaciones y semaforos
                         sem_wait(&game_sync->writer_gate); //frena nuevos lectores
                         sem_wait(&game_sync->state_mutex); //espera exclusividad 
 
                         bool was_valid = validate_movement(game_state, i, movement);
-
 
                         //Libera protocolo de escritor
                         sem_post(&game_sync->state_mutex);
@@ -184,8 +176,6 @@ void run_master_loop(int num_players, int* player_read_fds, game_sync_t * game_s
                         sem_post(&game_sync->state_mutex);
                         sem_post(&game_sync->writer_gate);
 
-                        printf("Jugador ID %d cerro el pipe, registrado como bloqueado\n", i);
-
                         players_blocked[i] = 1;
 
                     }
@@ -205,10 +195,8 @@ int main(int argc, char *argv[]) {
     size_t game_state_size = sizeof(game_state_t) + (config.width * config.height);
 
     game_state_t *game_state = create_shared_memory(GAME_STATE_SHM, game_state_size);
-    printf("Memoria /game_state creada correctamente\n");
 
     game_sync_t *game_sync = create_shared_memory(GAME_SYNC_SHM, sizeof(game_sync_t));
-    printf("Memoria /game_sync creada correctamente\n");
 
     init_sync_memory(game_sync);
 
@@ -224,18 +212,13 @@ int main(int argc, char *argv[]) {
         printf("Ejecutando sin vista.\n");
     } 
     else {
-        printf("Creando proceso vista.\n");
         create_view(config.view, config.width, config.height);
     }
 
     int player_read_fds[MAX_PLAYERS];
 
     for (int i = 0; i < config.num_players; i++) {
-        printf("Posiciones iniciales: %d %d\n", game_state->players[i].x, game_state->players[i].y);
-
         create_player(config.players[i], i, config.width, config.height, &player_read_fds[i], game_state);
-
-        printf("Jugador ID %d creado, FD de lectura de master: %d\n", i, player_read_fds[i]);
     }
 
     run_master_loop(config.num_players, player_read_fds, game_sync, game_state, config.timeout, config.delay, config.view != NULL);
