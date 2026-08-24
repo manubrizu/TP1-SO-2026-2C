@@ -2,8 +2,29 @@
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
+#include <errno.h>
+#include <limits.h>
 
 #include "config.h"
+
+static int parse_int(const char *text, const char *option) {
+    char *end;
+    errno = 0;
+
+    long value = strtol(text, &end, 10);
+
+    if (errno == ERANGE || value < INT_MIN || value > INT_MAX) {
+        fprintf(stderr, "Error: Valor fuera de rango para %s: %s\n", option, text);
+        exit(EXIT_FAILURE);
+    }
+
+    if (*text == '\0' || *end != '\0') {
+        fprintf(stderr, "Error: Valor no numerico para %s: %s\n", option, text);
+        exit(EXIT_FAILURE);
+    }
+
+    return (int)value;
+}
 
 void init_master_config(master_config_t *config) {
     config->width = 10;
@@ -18,10 +39,21 @@ void init_master_config(master_config_t *config) {
 void parse_master_args(int argc, char *argv[], master_config_t *config) {
     for (int i = 1; i < argc; i++) {
         if (strcmp(argv[i], "-p") == 0) {
-            while (i + 1 < argc && argv[i + 1][0] != '-' && config->num_players < MAX_PLAYERS) {
-                config->players[config->num_players] = argv[i + 1];
-                config->num_players++;
-                i++;
+            int added_players = 0;
+            
+            while (i + 1 < argc && argv[i + 1][0] != '-') {
+                if (config->num_players >= MAX_PLAYERS) {
+                    fprintf(stderr, "Error: Se permiten como maximo %d jugadores\n", MAX_PLAYERS);
+                    exit(EXIT_FAILURE);
+                }
+
+                config->players[config->num_players++] = argv[++i];
+                added_players++;
+            }
+
+            if (added_players == 0) {
+                fprintf(stderr, "Error: -p requiere al menos un jugador\n");
+                exit(EXIT_FAILURE);
             }
         } else if (strcmp(argv[i], "-w") == 0 && i + 1 < argc) {
             if (argv[i + 1][0] == '-') {
@@ -29,10 +61,10 @@ void parse_master_args(int argc, char *argv[], master_config_t *config) {
                 exit(EXIT_FAILURE);
             }
 
-            config->width = atoi(argv[++i]);
+            config->width = parse_int(argv[++i], "-w");
 
             if (config->width < 10) {
-                config->width = 10;
+                config->width = 10;                 // TODO: NO TIENE QUE TIRAR ERROR?
             }
         } else if (strcmp(argv[i], "-h") == 0 && i + 1 < argc) {
             if (argv[i + 1][0] == '-') {
@@ -40,10 +72,10 @@ void parse_master_args(int argc, char *argv[], master_config_t *config) {
                 exit(EXIT_FAILURE);
             }
 
-            config->height = atoi(argv[++i]);
+            config->height = parse_int(argv[++i], "-h");
 
             if (config->height < 10) {
-                config->height = 10;
+                config->height = 10;                // TODO: NO TIENE QUE TIRAR ERROR?
             }
         } else if (strcmp(argv[i], "-t") == 0 && i + 1 < argc) {
             if (argv[i + 1][0] == '-') {
@@ -51,7 +83,7 @@ void parse_master_args(int argc, char *argv[], master_config_t *config) {
                 exit(EXIT_FAILURE);
             }
 
-            config->timeout = atoi(argv[++i]);
+            config->timeout = parse_int(argv[++i], "-t");
 
             if (config->timeout <= 0) {
                 config->timeout = 10;
@@ -62,7 +94,7 @@ void parse_master_args(int argc, char *argv[], master_config_t *config) {
                 exit(EXIT_FAILURE);
             }
 
-            config->seed = atoi(argv[++i]);
+            config->seed = parse_int(argv[++i], "-s");
 
             if (config->seed <= 0) {
                 config->seed = time(NULL);
@@ -73,19 +105,23 @@ void parse_master_args(int argc, char *argv[], master_config_t *config) {
                 exit(EXIT_FAILURE);
             }
 
-            config->delay = atoi(argv[++i]);
+            config->delay = parse_int(argv[++i], "-d");
 
             if (config->delay <= 0) {
                 config->delay = 200;
             }
-        } else if (strcmp(argv[i], "-v") == 0 && i + 1 < argc) {
-            if (argv[i + 1][0] == '-') {
+        } else if (strcmp(argv[i], "-v") == 0) {
+            if (i + 1 >= argc || argv[i + 1][0] == '-') {
                 fprintf(stderr, "Error: Falta la ruta para -v\n");
                 exit(EXIT_FAILURE);
             }
 
             config->view = argv[++i];
+        } else {
+            fprintf(stderr, "Error: Argumento desconocido: %s\n", argv[i]);
+            exit(EXIT_FAILURE);
         }
+
     }
 
     if (config->num_players == 0) {
