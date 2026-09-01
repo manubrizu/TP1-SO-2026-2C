@@ -17,12 +17,6 @@ void run_master_loop(int num_players, int* player_read_fds, game_sync_t * game_s
     sigset_t block_mask, empty_mask;
     build_signal_masks(&block_mask, &empty_mask);
 
-    /*
-    if (sigprocmask(SIG_BLOCK, &block_mask, NULL) == -1) {
-        perror("Error en sigprocmask");
-        exit(EXIT_FAILURE);
-    }*/
-
     if (setup_game_signals() == -1) {
         exit(EXIT_FAILURE);
     }
@@ -89,8 +83,8 @@ void run_master_loop(int num_players, int* player_read_fds, game_sync_t * game_s
         }
 
         struct timespec ts;
-        ts.tv_sec = 0;
-        ts.tv_nsec = 100 * 1000000; // 100ms (hay hacer trade-off entre baja latencia y chequear con frecuencia)
+        ts.tv_sec = timeout;
+        ts.tv_nsec = 0;  //100 * 1000000; // 100ms (hay hacer trade-off entre baja latencia y chequear con frecuencia)
 
         int ready = pselect(max_fd + 1, &read_fds, NULL, NULL, &ts, &empty_mask);
 
@@ -140,21 +134,18 @@ void run_master_loop(int num_players, int* player_read_fds, game_sync_t * game_s
                         sem_post(&game_sync->state_mutex);
                         sem_post(&game_sync->writer_gate);
 
-                        //sigprocmask(SIG_UNBLOCK, &block_mask, NULL);
-
                         //Semaforos para indicar a la vista que hay cambios
-                        if (has_view && was_valid) {
+                        if (has_view) {
                             sem_post(&game_sync->view_changed);
                             
                             if (wait_view_done(game_sync) == -1) {
                                 perror("Error esperando a la vista");
                                 break;
                             }
+
+                            usleep(delay * 1000);
                         }
 
-                        usleep(delay * 1000);
-
-                        //sigprocmask(SIG_BLOCK, &block_mask, NULL);
 
                         if(was_valid){
                             last_valid_move_time = time(NULL);
