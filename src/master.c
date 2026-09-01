@@ -83,8 +83,8 @@ void run_master_loop(int num_players, int* player_read_fds, game_sync_t * game_s
         }
 
         struct timespec ts;
-        ts.tv_sec = timeout;
-        ts.tv_nsec = 0;  //100 * 1000000; // 100ms (hay hacer trade-off entre baja latencia y chequear con frecuencia)
+        ts.tv_sec = 0;  //timeout;
+        ts.tv_nsec = 100 * 1000000; // 100ms (hay hacer trade-off entre baja latencia y chequear con frecuencia)
 
         int ready = pselect(max_fd + 1, &read_fds, NULL, NULL, &ts, &empty_mask);
 
