@@ -11,8 +11,9 @@ typedef struct {
     size_t state_size;
 } game_memory_t;
 
-void *create_shared_memory(const char *name, size_t size);
+void *create_shared_memory(const char *name, size_t size, int * error);
 int connect_game_memory(game_memory_t *memory, unsigned short width, unsigned short height);
 void disconnect_game_memory(game_memory_t *memory);
+void destroy_shared_memory(game_state_t * game_state, game_sync_t * game_sync, size_t game_state_size);
 
 #endif

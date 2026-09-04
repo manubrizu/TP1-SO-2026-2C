@@ -6,18 +6,21 @@
 
 #include "shared_memory.h"
 
-void *create_shared_memory(const char *name, size_t size) {
-    int fd = shm_open(name, O_CREAT | O_RDWR, 0666);
+void *create_shared_memory(const char *name, size_t size, int * error) {
+    int fd = shm_open(name, O_CREAT | O_EXCL | O_RDWR, 0666);
 
     if (fd == -1) {
         perror("Error al ejecutar shm_open");
-        exit(EXIT_FAILURE);
+        *error = 1;
+        return NULL;
     }
 
     if (ftruncate(fd, size) == -1) {
         perror("Error al ejecutar ftruncate");
         close(fd);
-        exit(EXIT_FAILURE);
+        shm_unlink(name);
+        *error = 1;
+        return NULL;
     }
 
     void *ptr = mmap(NULL, size, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
@@ -25,7 +28,9 @@ void *create_shared_memory(const char *name, size_t size) {
     if (ptr == MAP_FAILED) {
         perror("Error al ejecutar mmap");
         close(fd);
-        exit(EXIT_FAILURE);
+        shm_unlink(name);
+        *error = 1;
+        return NULL;
     }
 
     close(fd);
@@ -75,4 +80,12 @@ int connect_game_memory(game_memory_t *memory, unsigned short width, unsigned sh
 void disconnect_game_memory(game_memory_t *memory) {
     munmap(memory->state, memory->state_size);
     munmap(memory->sync, sizeof(game_sync_t));
+}
+
+void destroy_shared_memory(game_state_t * game_state, game_sync_t * game_sync, size_t game_state_size){
+    munmap(game_state, game_state_size);
+    munmap(game_sync, sizeof(game_sync_t));
+
+    shm_unlink(GAME_STATE_SHM);
+    shm_unlink(GAME_SYNC_SHM);
 }

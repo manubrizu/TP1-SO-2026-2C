@@ -1,6 +1,6 @@
 CC = gcc
 
-CFLAGS = -Wall -Wextra -g -fsanitize=address -Iinclude
+CFLAGS = -Wall -Wextra -g -Iinclude
 
 all: player view master
 

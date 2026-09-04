@@ -153,7 +153,12 @@ void run_master_loop(master_loop_state_t *st, game_sync_t *game_sync, game_state
     st->last_valid_move_time = time(NULL);
  
     while (1) {
-        sigprocmask(SIG_BLOCK, &block_mask, NULL);
+        
+        if(sigprocmask(SIG_BLOCK, &block_mask, NULL) == -1){
+            perror("Error bloqueando señales");
+            handle_shutdown(game_state, game_sync, st->num_players);
+            break;
+        }
  
         if (handle_pending_signals(st, game_sync, game_state)) {
             break;
@@ -176,9 +181,6 @@ void run_master_loop(master_loop_state_t *st, game_sync_t *game_sync, game_state
         ts.tv_nsec = 100 * 1000000; // 100ms (trade-off entre baja latencia y chequeo frecuente)
  
         int ready = pselect(max_fd + 1, &read_fds, NULL, NULL, &ts, &empty_mask);
- 
-        sigprocmask(SIG_UNBLOCK, &block_mask, NULL);
- 
         if (ready == -1) {
             if (errno == EINTR) {
                 continue;
@@ -187,6 +189,12 @@ void run_master_loop(master_loop_state_t *st, game_sync_t *game_sync, game_state
             break;
         }
  
+        if(sigprocmask(SIG_UNBLOCK, &block_mask, NULL) == -1){
+            perror("Error desbloqueando señales");
+            handle_shutdown(game_state, game_sync, st->num_players);
+            break;
+        }
+
         if (game_state->is_paused) {
             continue;
         }

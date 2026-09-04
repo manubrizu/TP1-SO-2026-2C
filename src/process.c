@@ -6,19 +6,21 @@
 #include "process.h"
 #include "game.h"
 
-void create_player(const char *path, int player_id, int width, int height, int *master_read_fd,  game_state_t* game_state) {
+int create_player(const char *path, int player_id, int width, int height, int *master_read_fd,  game_state_t* game_state) {
     int pfd[2];
 
     if (pipe(pfd) == -1) {
         perror("Error al crear el pipe");
-        exit(EXIT_FAILURE);
+        return -1;
     }
 
     pid_t pid = fork();
 
     if (pid == -1) {
         perror("Error en fork");
-        exit(EXIT_FAILURE);
+        close(pfd[0]);
+        close(pfd[1]);
+        return -1;
     }
 
     if (pid == 0) {
@@ -56,14 +58,16 @@ void create_player(const char *path, int player_id, int width, int height, int *
 
     close(pfd[1]);
     *master_read_fd = pfd[0];
+
+    return 0;
 }
 
-void create_view(const char *path, int width, int height) {
+int create_view(const char *path, int width, int height) {
     pid_t pid = fork();
 
     if (pid == -1) {
         perror("Error en fork para la vista");
-        exit(EXIT_FAILURE);
+        return -1;
     }
 
     if (pid == 0) {
@@ -79,4 +83,5 @@ void create_view(const char *path, int width, int height) {
         perror("Error al ejecutar execv de la vista");
         exit(EXIT_FAILURE);
     }
+    return 0;
 }

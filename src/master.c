@@ -21,9 +21,18 @@ int main(int argc, char *argv[]) {
 
     size_t game_state_size = sizeof(game_state_t) + (config.width * config.height);
 
-    game_state_t *game_state = create_shared_memory(GAME_STATE_SHM, game_state_size);
-
-    game_sync_t *game_sync = create_shared_memory(GAME_SYNC_SHM, sizeof(game_sync_t));
+    int error = 0;
+    game_state_t *game_state = create_shared_memory(GAME_STATE_SHM, game_state_size, &error);
+    if(error){
+        exit(EXIT_FAILURE);
+    }
+    error = 0;
+    game_sync_t *game_sync = create_shared_memory(GAME_SYNC_SHM, sizeof(game_sync_t), &error);
+    if(error){
+        munmap(game_state, game_state_size);
+        shm_unlink(GAME_STATE_SHM);
+        exit(EXIT_FAILURE);
+    }
 
     init_sync_memory(game_sync);
 
@@ -39,13 +48,24 @@ int main(int argc, char *argv[]) {
         printf("Ejecutando sin vista.\n");
     } 
     else {
-        create_view(config.view, config.width, config.height);
+        if(create_view(config.view, config.width, config.height) == -1){
+            destroy_shared_memory(game_state, game_sync, game_state_size);
+            exit(EXIT_FAILURE);
+        }
     }
 
     int player_read_fds[MAX_PLAYERS];
 
     for (int i = 0; i < config.num_players; i++) {
-        create_player(config.players[i], i, config.width, config.height, &player_read_fds[i], game_state);
+        if(create_player(config.players[i], i, config.width, config.height, &player_read_fds[i], game_state) == -1){
+            handle_shutdown(game_state, game_sync, i+1);
+            for(int j = 0; j < i; j++){
+                close(player_read_fds[j]);
+            }
+            //Hacer destroy de semaforos?
+            destroy_shared_memory(game_state, game_sync, game_state_size);
+            exit(EXIT_FAILURE); //No se si hacer exit o return
+        }
     }
 
     master_loop_state_t loop_state;
@@ -54,11 +74,7 @@ int main(int argc, char *argv[]) {
  
     run_master_loop(&loop_state, game_sync, game_state);
 
-    munmap(game_state, game_state_size);
-    munmap(game_sync, sizeof(game_sync_t));
-
-    shm_unlink(GAME_STATE_SHM);
-    shm_unlink(GAME_SYNC_SHM);
+    destroy_shared_memory(game_state, game_sync, game_state_size);
 
     return 0;
 }
