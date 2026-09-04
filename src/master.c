@@ -10,171 +10,7 @@
 #include "game_logic.h"
 #include "signals.h"
 #include "config.h"
-
-
-
-void run_master_loop(int num_players, int* player_read_fds, game_sync_t * game_sync, game_state_t* game_state, int timeout, int delay, bool has_view){
-    sigset_t block_mask, empty_mask;
-    build_signal_masks(&block_mask, &empty_mask);
-
-    if (setup_game_signals() == -1) {
-        exit(EXIT_FAILURE);
-    }
-
-    game_state->is_finished = false;
-    game_state->is_paused = false;
-
-    time_t last_valid_move_time = time(NULL);
-
-    int last_served_player = -1;
-    int players_blocked[9] = {0};
-
-    while(1){
-
-        sigprocmask(SIG_BLOCK, &block_mask, NULL);
-        if (take_sigterm()) {
-            handle_shutdown(game_state, game_sync, num_players);
-            break;
-        }
-
-        if (take_sigusr1()) {
-            handle_pause(game_state, game_sync, &last_valid_move_time);
-
-            if (has_view) {
-                sem_post(&game_sync->view_changed);
-
-                if (wait_view_done(game_sync) == -1) {
-                    perror("Error esperando a la vista");
-                    break;
-                }
-            }
-        }
-
-        if (game_state->is_finished) break;
-        
-        //FDs para pselect
-        fd_set read_fds;
-        FD_ZERO(&read_fds);
-        int max_fd = -1;
-        int active_players = 0;
-
-        if (!game_state->is_paused) {
-            for (int i = 0; i < num_players; i++) {
-                if (!players_blocked[i]) {
-                    FD_SET(player_read_fds[i], &read_fds);
-                    if (player_read_fds[i] > max_fd) {
-                        max_fd = player_read_fds[i];
-                    }
-                    active_players++;
-                }
-            }
-        } else {
-            for (int i = 0; i < num_players; i++) {
-                if (!players_blocked[i]) {
-                    active_players++;
-                }
-            }
-        }
-
-        if(active_players == 0) {
-            printf("Todos los jugadores están bloqueados\n");
-            handle_shutdown(game_state, game_sync, num_players);
-            break;
-        }
-
-        struct timespec ts;
-        ts.tv_sec = 0;  //timeout;
-        ts.tv_nsec = 100 * 1000000; // 100ms (hay hacer trade-off entre baja latencia y chequear con frecuencia)
-
-        int ready = pselect(max_fd + 1, &read_fds, NULL, NULL, &ts, &empty_mask);
-
-        sigprocmask(SIG_UNBLOCK, &block_mask, NULL);
-
-        if(ready == -1) {
-            if (errno == EINTR) {
-                continue;
-            }
-
-            perror("pselect");
-            break;
-        }
-
-        if(game_state->is_paused) {
-            continue;
-        }
-
-        if (!game_state->is_paused &&
-            time(NULL) - last_valid_move_time >= timeout) {
-            printf("\n[Master] Timeout sin movimientos válidos. Terminando...\n");
-            handle_shutdown(game_state, game_sync, num_players);
-            break;
-        }
-        
-        //Lectura de players con politica round robin
-        if(ready > 0){
-            int start_idx = (last_served_player + 1) % num_players; //para evitar el sesgo
-
-            for(int step = 0; step < num_players; step++){
-                int i = (start_idx + step) % num_players;
-
-                if(!players_blocked[i] && FD_ISSET(player_read_fds[i], &read_fds)){
-                    unsigned char movement;
-
-                    ssize_t bytes_read = read(player_read_fds[i], &movement, sizeof(unsigned char)); //lee movimiento enviado por el jugador i
-
-
-                    if(bytes_read > 0){
-                        //Logica de validaciones y semaforos
-                        sem_wait(&game_sync->writer_gate); //frena nuevos lectores
-                        sem_wait(&game_sync->state_mutex); //espera exclusividad 
-
-                        bool was_valid = validate_movement(game_state, i, movement);
-
-                        //Libera protocolo de escritor
-                        sem_post(&game_sync->state_mutex);
-                        sem_post(&game_sync->writer_gate);
-
-                        //Semaforos para indicar a la vista que hay cambios
-                        if (has_view) {
-                            sem_post(&game_sync->view_changed);
-                            
-                            if (wait_view_done(game_sync) == -1) {
-                                perror("Error esperando a la vista");
-                                break;
-                            }
-
-                            usleep(delay * 1000);
-                        }
-
-
-                        if(was_valid){
-                            last_valid_move_time = time(NULL);
-                        }
-
-                        //Destraba al player
-                        sem_post(&game_sync->player_turn[i]);
-
-                        last_served_player = i; //round robin
-                        break;
-                    }
-                    else if(bytes_read == 0){
-
-                        sem_wait(&game_sync->writer_gate);
-                        sem_wait(&game_sync->state_mutex);
-                        
-                        game_state->players[i].is_blocked = true;
-                        
-                        sem_post(&game_sync->state_mutex);
-                        sem_post(&game_sync->writer_gate);
-
-                        players_blocked[i] = 1;
-
-                    }
-                }
-            }
-        }
-    }
-}
+#include "master_loop.h"
 
 int main(int argc, char *argv[]) {
     master_config_t config;
@@ -212,7 +48,11 @@ int main(int argc, char *argv[]) {
         create_player(config.players[i], i, config.width, config.height, &player_read_fds[i], game_state);
     }
 
-    run_master_loop(config.num_players, player_read_fds, game_sync, game_state, config.timeout, config.delay, config.view != NULL);
+    master_loop_state_t loop_state;
+    master_loop_state_init(&loop_state, config.num_players, player_read_fds,
+                            config.timeout, config.delay, config.view != NULL);
+ 
+    run_master_loop(&loop_state, game_sync, game_state);
 
     munmap(game_state, game_state_size);
     munmap(game_sync, sizeof(game_sync_t));
