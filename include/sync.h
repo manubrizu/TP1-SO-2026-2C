@@ -3,7 +3,8 @@
 
 #include "game.h"
 
-void init_sync_memory(game_sync_t *sync);
+int init_sync_memory(game_sync_t *sync);
+void sync_sems_destroy(game_sync_t *sync);
 
 void start_read(game_sync_t *sync);
 void end_read(game_sync_t *sync);

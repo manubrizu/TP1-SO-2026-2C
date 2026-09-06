@@ -2,18 +2,58 @@
 
 #include "sync.h"
 
-void init_sync_memory(game_sync_t *sync) {
-    sem_init(&sync->view_changed, 1, 0);
-    sem_init(&sync->view_done, 1, 0);
+static void init_sem_array(sem_t * sems[], unsigned int * values, game_sync_t * sync){
+    sems[0] = &sync->view_changed;
+    sems[1] = &sync->view_done;
+    sems[2] = &sync->writer_gate;
+    sems[3] = &sync->state_mutex;
+    sems[4] = &sync->readers_mutex;
 
-    sem_init(&sync->writer_gate, 1, 1);
-    sem_init(&sync->state_mutex, 1, 1);
-    sem_init(&sync->readers_mutex, 1, 1);
+    values[0] = 0;
+    values[1] = 0;
+    values[2] = 1;
+    values[3] = 1;
+    values[4] = 1;
+
+    for(int i = 0; i < MAX_PLAYERS; i++){
+        sems[i+5] = &sync->player_turn[i];
+        values[i+5] = 1;
+    }
 
     sync->readers = 0;
+}
 
-    for (int i = 0; i < MAX_PLAYERS; i++) {
-        sem_init(&sync->player_turn[i], 1, 1);
+int init_sync_memory(game_sync_t *sync) {
+
+    const int TOTAL_SEMS = 5 + MAX_PLAYERS;
+    sem_t * sems[TOTAL_SEMS];
+    unsigned int values[TOTAL_SEMS];
+
+    init_sem_array(sems, values, sync);
+
+    for(int i = 0; i < TOTAL_SEMS; i++){
+        if(sem_init(sems[i], 1, values[i]) == -1){
+            perror("Error en sem_init");
+
+            for(int j = 0; j < i; j++){
+                sem_destroy(sems[i]);
+            }
+
+            return -1;
+        }
+    }
+
+    return 0;
+}
+
+void sync_sems_destroy(game_sync_t * sync){
+    sem_destroy(&sync->view_changed);
+    sem_destroy(&sync->view_done);
+    sem_destroy(&sync->writer_gate);
+    sem_destroy(&sync->state_mutex);
+    sem_destroy(&sync->readers_mutex);
+    for(int i = 0; i < MAX_PLAYERS; i++){
+        sem_destroy(&sync->player_turn[i]);
     }
 }
 

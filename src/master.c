@@ -34,7 +34,10 @@ int main(int argc, char *argv[]) {
         exit(EXIT_FAILURE);
     }
 
-    init_sync_memory(game_sync);
+    if(init_sync_memory(game_sync) == -1){
+        destroy_shared_memory(game_state, game_sync, game_state_size);
+        exit(EXIT_FAILURE);
+    }
 
     game_state->width = config.width;
     game_state->height = config.height;
