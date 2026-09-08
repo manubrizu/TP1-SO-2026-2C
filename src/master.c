@@ -12,6 +12,12 @@
 #include "config.h"
 #include "master_loop.h"
 
+void close_player_read_fds(int * player_read_fds, int num_players){
+    for(int i = 0; i < num_players; i++){
+        close(player_read_fds[i]);
+    }
+}
+
 int main(int argc, char *argv[]) {
     master_config_t config;
 
@@ -52,6 +58,7 @@ int main(int argc, char *argv[]) {
     } 
     else {
         if(create_view(config.view, config.width, config.height) == -1){
+            sync_sems_destroy(game_sync);
             destroy_shared_memory(game_state, game_sync, game_state_size);
             exit(EXIT_FAILURE);
         }
@@ -65,7 +72,7 @@ int main(int argc, char *argv[]) {
             for(int j = 0; j < i; j++){
                 close(player_read_fds[j]);
             }
-            //Hacer destroy de semaforos?
+            sync_sems_destroy(game_sync);
             destroy_shared_memory(game_state, game_sync, game_state_size);
             exit(EXIT_FAILURE); //No se si hacer exit o return
         }
@@ -77,6 +84,8 @@ int main(int argc, char *argv[]) {
  
     run_master_loop(&loop_state, game_sync, game_state);
 
+    close_player_read_fds(player_read_fds, config.num_players);
+    sync_sems_destroy(game_sync);
     destroy_shared_memory(game_state, game_sync, game_state_size);
 
     return 0;

@@ -145,7 +145,8 @@ void run_master_loop(master_loop_state_t *st, game_sync_t *game_sync, game_state
     build_signal_masks(&block_mask, &empty_mask);
  
     if (setup_game_signals() == -1) {
-        exit(EXIT_FAILURE);
+        handle_shutdown(game_state, game_sync, st->num_players);
+        return;
     }
  
     game_state->is_finished = false;

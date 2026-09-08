@@ -2,6 +2,7 @@
 #include <stdlib.h>
 #include <unistd.h>
 #include <sys/types.h>
+#include <fcntl.h>
 
 #include "process.h"
 #include "game.h"
@@ -12,6 +13,11 @@ int create_player(const char *path, int player_id, int width, int height, int *m
     if (pipe(pfd) == -1) {
         perror("Error al crear el pipe");
         return -1;
+    }
+
+    int flags = fcntl(pfd[0], F_GETFD);
+    if (flags != -1) {
+        fcntl(pfd[0], F_SETFD, flags | FD_CLOEXEC);
     }
 
     pid_t pid = fork();
