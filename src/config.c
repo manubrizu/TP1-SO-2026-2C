@@ -47,6 +47,48 @@ static void validate_config(master_config_t *config) {
         fprintf(stderr, "Error: Faltan jugadores\n");
         exit(EXIT_FAILURE);
     }
+
+    if (config->tickets_provided && config->ticket_count != config->num_players) {
+        fprintf(stderr, "Error: Debe haber un valor de tickets por jugador\n");
+        fprintf(stderr, "Jugadores: %d | Tickets: %d\n", config->num_players, config->ticket_count);
+        exit(EXIT_FAILURE);
+    }
+}
+
+static void parse_tickets(const char *text, master_config_t *config) {
+    char *copy = strdup(text);
+
+    if (copy == NULL) {
+        perror("strdup");
+        exit(EXIT_FAILURE);
+    }
+
+    config->ticket_count = 0;
+
+    char *token = strtok(copy, ",");
+
+    while (token != NULL) {
+        if (config->ticket_count >= MAX_PLAYERS) {
+            fprintf(stderr, "Error: Demasiados valores de tickets\n");
+            free(copy);
+            exit(EXIT_FAILURE);
+        }
+
+        int value = parse_int(token, "-k");
+
+        if (value <= 0) {
+            fprintf(stderr, "Error: Los tickets deben ser mayores a 0\n");
+            free(copy);
+            exit(EXIT_FAILURE);
+        }
+
+        config->tickets[config->ticket_count++] = (unsigned int)value;
+        token = strtok(NULL, ",");
+    }
+
+    config->tickets_provided = true;
+
+    free(copy);
 }
 
 void init_master_config(master_config_t *config) {
@@ -57,6 +99,14 @@ void init_master_config(master_config_t *config) {
     config->delay = 200;
     config->view = NULL;
     config->num_players = 0;
+        
+    config->scheduler = SCHED_RR;
+    config->ticket_count = 0;
+    config->tickets_provided = false;
+
+    for (int i = 0; i < MAX_PLAYERS; i++) {
+        config->tickets[i] = 100;
+    }
 }
 
 void parse_master_args(int argc, char *argv[], master_config_t *config) {
@@ -64,7 +114,7 @@ void parse_master_args(int argc, char *argv[], master_config_t *config) {
 
     opterr = 0;
 
-    while ((option = getopt(argc, argv, ":w:h:t:s:d:v:p:")) != -1) {
+    while ((option = getopt(argc, argv, ":w:h:t:s:d:v:p:a:k:")) != -1) {
         switch (option) {
             case 'w':
                 if (optarg[0] == '-') {
@@ -149,6 +199,25 @@ void parse_master_args(int argc, char *argv[], master_config_t *config) {
                 }
 
                 break;
+            
+            case 'a':
+                if (strcmp(optarg, "rr") == 0) {
+                    config->scheduler = SCHED_RR;
+                } else if (strcmp(optarg, "lottery") == 0) {
+                    config->scheduler = SCHED_LOTTERY;
+                } else if (strcmp(optarg, "stride") == 0) {
+                    config->scheduler = SCHED_STRIDE;
+                } else {
+                    fprintf(stderr, "Error: Scheduler invalido: %s\n", optarg);
+                    fprintf(stderr, "Opciones validas: rr, lottery, stride\n");
+                    exit(EXIT_FAILURE);
+                }
+
+                break;
+
+            case 'k':
+                parse_tickets(optarg, config);
+                break;
 
             case ':':
                 fprintf(stderr, "Error: Falta el valor para -%c\n", optopt);
@@ -179,6 +248,14 @@ void print_master_config(const master_config_t *config) {
 
     for (int i = 0; i < config->num_players; i++) {
         printf("%s ", config->players[i]);
+    }
+
+    printf("Scheduler: %s\n", scheduler_name(config->scheduler));
+
+    printf("Tickets: ");
+
+    for (int i = 0; i < config->num_players; i++) {
+        printf("%u ", config->tickets[i]);
     }
 
     printf("\n");

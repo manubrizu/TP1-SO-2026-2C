@@ -116,7 +116,6 @@ static int process_player_input(int player_idx, master_loop_state_t *st, game_sy
             return -1;
         }
 
-        st->last_served_player = player_idx;
         return 1;
     }
 
@@ -127,17 +126,18 @@ static int process_player_input(int player_idx, master_loop_state_t *st, game_sy
     return 0;
 }
  
-void master_loop_state_init(master_loop_state_t *st, int num_players, int *player_read_fds, int timeout, int delay, bool has_view) {
+void master_loop_state_init(master_loop_state_t *st, int num_players, int *player_read_fds, int timeout, int delay, bool has_view, sched_type_t sched_type, const unsigned int *tickets) {
     st->num_players = num_players;
     st->player_read_fds = player_read_fds;
     for (int i = 0; i < MAX_PLAYERS; i++) {
         st->players_blocked[i] = false;
     }
-    st->last_served_player = -1;
     st->last_valid_move_time = time(NULL);
     st->timeout = timeout;
     st->delay = delay;
     st->has_view = has_view;
+
+    scheduler_init(&st->scheduler, sched_type, num_players, tickets);
 }
  
 void run_master_loop(master_loop_state_t *st, game_sync_t *game_sync, game_state_t *game_state) {
@@ -206,20 +206,16 @@ void run_master_loop(master_loop_state_t *st, game_sync_t *game_sync, game_state
             break;
         }
  
-        // Lectura de players con política round robin
         if (ready > 0) {
-            int start_idx = (st->last_served_player + 1) % st->num_players; // evita el sesgo
- 
-            for (int step = 0; step < st->num_players; step++) {
-                int i = (start_idx + step) % st->num_players;
- 
-                if (!st->players_blocked[i] && FD_ISSET(st->player_read_fds[i], &read_fds)) {
-                    if (process_player_input(i, st, game_sync, game_state) == 1) {
-                        break;
-                    }
-                }
+            int player_idx = scheduler_select_player(&st->scheduler, st->num_players, st->player_read_fds, st->players_blocked, &read_fds);
+
+            if (player_idx == -1) {
+                continue;
+            }
+
+            if (process_player_input(player_idx, st, game_sync, game_state) == -1) {
+                break;
             }
         }
     }
 }
- 

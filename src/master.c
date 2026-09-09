@@ -79,8 +79,7 @@ int main(int argc, char *argv[]) {
     }
 
     master_loop_state_t loop_state;
-    master_loop_state_init(&loop_state, config.num_players, player_read_fds,
-                            config.timeout, config.delay, config.view != NULL);
+    master_loop_state_init(&loop_state, config.num_players, player_read_fds, config.timeout, config.delay, config.view != NULL, config.scheduler, config.tickets);
  
     run_master_loop(&loop_state, game_sync, game_state);
 
