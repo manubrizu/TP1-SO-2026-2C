@@ -6,3 +6,7 @@ player
 view
 master
 ChompChamps
+PVS-Studio.log
+report.tasks
+strace_out
+*.PVS-Studio.cfg
