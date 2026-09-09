@@ -64,16 +64,20 @@ static bool check_move_timeout(game_state_t *state, master_loop_state_t *st, tim
 }
 
 static bool apply_player_movement(game_state_t *state, game_sync_t *sync, master_loop_state_t *st, int player_idx, unsigned char movement) {
-    sem_wait(&sync->writer_gate);
-    sem_wait(&sync->state_mutex);
+
+    master_wait_sems(sync);
 
     bool was_valid = validate_movement(state, player_idx, movement);
 
-    sem_post(&sync->state_mutex);
-    sem_post(&sync->writer_gate);
+    if(master_post_sems(sync) == -1){
+        return false;
+    }
 
     if (st->has_view) {
-        sem_post(&sync->view_changed);
+        if(sem_post(&sync->view_changed) == -1){
+            perror("Error en sem_post");
+            return false;
+        }
 
         if (wait_view_done(sync) == -1) {
             perror("Error esperando a la vista");
@@ -88,19 +92,21 @@ static bool apply_player_movement(game_state_t *state, game_sync_t *sync, master
         st->last_valid_move_time = time(NULL);
     }
 
-    sem_post(&sync->player_turn[player_idx]);
+    if(sem_post(&sync->player_turn[player_idx]) == -1){
+        perror("Error en sem_post");
+        return false;
+    }
 
     return true;
 }
  
 static void mark_player_blocked(game_state_t *state, game_sync_t *sync, master_loop_state_t *st, int player_idx) {
-    sem_wait(&sync->writer_gate);
-    sem_wait(&sync->state_mutex);
- 
+
+    master_wait_sems(sync);
+
     state->players[player_idx].is_blocked = true;
  
-    sem_post(&sync->state_mutex);
-    sem_post(&sync->writer_gate);
+    master_post_sems(sync);
  
     st->players_blocked[player_idx] = true;
 }
@@ -201,8 +207,8 @@ void run_master_loop(master_loop_state_t *st, game_sync_t *game_sync, game_state
         }
  
         if (check_move_timeout(game_state, st, time(NULL))) {
-            printf("\n[Master] Timeout sin movimientos válidos. Terminando...\n");
             handle_shutdown(game_state, game_sync, st->num_players);
+            printf("\n[Master] Timeout sin movimientos válidos. Terminando...\n");
             break;
         }
  
@@ -214,8 +220,13 @@ void run_master_loop(master_loop_state_t *st, game_sync_t *game_sync, game_state
                 int i = (start_idx + step) % st->num_players;
  
                 if (!st->players_blocked[i] && FD_ISSET(st->player_read_fds[i], &read_fds)) {
-                    if (process_player_input(i, st, game_sync, game_state) == 1) {
+                    int ret_value = process_player_input(i, st, game_sync, game_state);
+                    if (ret_value == 1) {
                         break;
+                    }
+                    else if(ret_value == -1){
+                        handle_shutdown(game_state, game_sync, st->num_players);
+                        return;
                     }
                 }
             }
