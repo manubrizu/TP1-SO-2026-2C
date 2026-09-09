@@ -102,15 +102,19 @@ static bool apply_player_movement(game_state_t *state, game_sync_t *sync, master
     return true;
 }
  
-static void mark_player_blocked(game_state_t *state, game_sync_t *sync, master_loop_state_t *st, int player_idx) {
+static int mark_player_blocked(game_state_t *state, game_sync_t *sync, master_loop_state_t *st, int player_idx) {
 
     master_wait_sems(sync);
 
     state->players[player_idx].is_blocked = true;
  
-    master_post_sems(sync);
+    if(master_post_sems(sync) == -1){
+        return -1;
+    }
  
     st->players_blocked[player_idx] = true;
+
+    return 0;
 }
  
 
@@ -129,7 +133,9 @@ static int process_player_input(int player_idx, master_loop_state_t *st, game_sy
     }
 
     if (bytes_read == 0) {
-        mark_player_blocked(state, sync, st, player_idx);
+        if(mark_player_blocked(state, sync, st, player_idx) == -1){
+            return -1;
+        }
     }
 
     return 0;

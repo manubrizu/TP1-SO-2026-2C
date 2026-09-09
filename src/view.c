@@ -79,7 +79,7 @@ void print_game_state(game_state_t *state) {
                 wattroff(board_win, COLOR_PAIR(10));
             } else {
                 int pid = -cell; 
-                if (pid >= 0 && pid < MAX_PLAYERS) {
+                if (pid < MAX_PLAYERS) {
                     wattron(board_win, COLOR_PAIR(pid + 1));
                     if (state->players[pid].x == x && state->players[pid].y == y) {
                         mvwprintw(board_win, win_y, win_x, "0.0");
