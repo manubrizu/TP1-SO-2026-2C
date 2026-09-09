@@ -14,4 +14,7 @@ int wait_view_change(game_sync_t *sync);
 int wait_view_done(game_sync_t *sync);
 int notify_view_done(game_sync_t *sync);
 
+void master_wait_sems(game_sync_t *sync);
+int master_post_sems(game_sync_t *sync);
+
 #endif

@@ -1,3 +1,5 @@
+// This is a personal academic project. Dear PVS-Studio, please check it.
+// PVS-Studio Static Code Analyzer for C, C++ and C#: http://www.viva64.com
 #include <errno.h>
 
 #include "sync.h"
@@ -107,4 +109,21 @@ int wait_view_done(game_sync_t *sync) {
 
 int notify_view_done(game_sync_t *sync) {
     return sem_post(&sync->view_done);
+}
+
+void master_wait_sems(game_sync_t *sync){
+    safe_sem_wait(&sync->writer_gate);
+    safe_sem_wait(&sync->state_mutex);
+}
+
+int master_post_sems(game_sync_t *sync){
+    if(sem_post(&sync->state_mutex) == -1){
+        perror("Error en sem_post");
+        return -1;
+    };
+    if(sem_post(&sync->writer_gate) == -1){
+        perror("Error en sem_post");
+        return -1;
+    }
+    return 0;
 }
