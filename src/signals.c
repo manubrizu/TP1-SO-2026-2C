@@ -24,7 +24,7 @@ int setup_game_signals(void) {
 
     sa.sa_handler = signal_handler;
     sigemptyset(&sa.sa_mask);
-    sa.sa_flags = 0;
+    sa.sa_flags = SA_RESTART;
 
     if (sigaction(SIGTERM, &sa, NULL) == -1) {
         perror("Error configurando SIGTERM");
