@@ -220,9 +220,8 @@ void run_master_loop(master_loop_state_t *st, game_sync_t *game_sync, game_state
             break;
         }
  
-        // Lectura de players con política round robin
         if (ready > 0) {
-            int start_idx = (st->last_served_player + 1) % st->num_players; // evita el sesgo
+            int start_idx = (st->last_served_player + 1) % st->num_players;
  
             for (int step = 0; step < st->num_players; step++) {
                 int i = (start_idx + step) % st->num_players;

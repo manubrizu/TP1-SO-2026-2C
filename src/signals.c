@@ -89,8 +89,6 @@ void handle_shutdown(game_state_t *gs, game_sync_t *sync, int num_players) {
     sem_post(&sync->state_mutex);
     sem_post(&sync->writer_gate);
 
-    // liberar a jugadores y vista si estan esperando en semaforos
-    // para que puedan chequear is_finished y salir solos
     for (int i = 0; i < num_players; i++) {
         sem_post(&sync->player_turn[i]);
     }
@@ -99,8 +97,8 @@ void handle_shutdown(game_state_t *gs, game_sync_t *sync, int num_players) {
     typedef struct {
         pid_t pid;
         int status;
-        int player_id; // -1 si es la vista
-    } exited_process_t; //struct para procesos terminados
+        int player_id;
+    } exited_process_t;
 
     exited_process_t results[10]; 
     int exited_count = 0;
