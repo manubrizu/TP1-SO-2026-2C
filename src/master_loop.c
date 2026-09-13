@@ -17,15 +17,19 @@
  
 static bool handle_pending_signals(master_loop_state_t *st, game_sync_t *sync, game_state_t *state) {
     if (take_sigterm()) {
-        handle_shutdown(state, sync, st->num_players);
         return true;
     }
  
     if (take_sigusr1()) {
-        handle_pause(state, sync, &st->last_valid_move_time);
+        if(handle_pause(state, sync, &st->last_valid_move_time) == -1){
+            return true;
+        }
  
         if (st->has_view) {
-            sem_post(&sync->view_changed);
+            if(sem_post(&sync->view_changed) == -1){
+                perror("Error en sem_post");
+                return true; 
+            }
  
             if (wait_view_done(sync) == -1) {
                 perror("Error esperando a la vista");
@@ -154,13 +158,13 @@ void master_loop_state_init(master_loop_state_t *st, int num_players, int *playe
     st->has_view = has_view;
 }
  
-void run_master_loop(master_loop_state_t *st, game_sync_t *game_sync, game_state_t *game_state) {
+int run_master_loop(master_loop_state_t *st, game_sync_t *game_sync, game_state_t *game_state) {
     sigset_t block_mask, empty_mask;
     build_signal_masks(&block_mask, &empty_mask);
  
     if (setup_game_signals() == -1) {
-        handle_shutdown(game_state, game_sync, st->num_players);
-        return;
+        //handle_shutdown(game_state, game_sync, st->num_players);
+        return -1;
     }
  
     game_state->is_finished = false;
@@ -171,15 +175,17 @@ void run_master_loop(master_loop_state_t *st, game_sync_t *game_sync, game_state
         
         if(sigprocmask(SIG_BLOCK, &block_mask, NULL) == -1){
             perror("Error bloqueando señales");
-            handle_shutdown(game_state, game_sync, st->num_players);
-            break;
+            //handle_shutdown(game_state, game_sync, st->num_players);
+            //break;
+            return -1;
         }
  
         if (handle_pending_signals(st, game_sync, game_state)) {
-            break;
+            //break;
+            return -1;
         }
  
-        if (game_state->is_finished) break;
+        if (game_state->is_finished) return 0;
  
         fd_set read_fds;
         int active_players;
@@ -187,8 +193,9 @@ void run_master_loop(master_loop_state_t *st, game_sync_t *game_sync, game_state
  
         if (active_players == 0) {
             printf("Todos los jugadores están bloqueados\n");
-            handle_shutdown(game_state, game_sync, st->num_players);
-            break;
+            //handle_shutdown(game_state, game_sync, st->num_players);
+            //break;
+            return 0;
         }
  
         struct timespec ts;
@@ -201,13 +208,15 @@ void run_master_loop(master_loop_state_t *st, game_sync_t *game_sync, game_state
                 continue;
             }
             perror("pselect");
-            break;
+            //break;
+            return -1;
         }
  
         if(sigprocmask(SIG_UNBLOCK, &block_mask, NULL) == -1){
             perror("Error desbloqueando señales");
-            handle_shutdown(game_state, game_sync, st->num_players);
-            break;
+            //handle_shutdown(game_state, game_sync, st->num_players);
+            //break;
+            return -1;
         }
 
         if (game_state->is_paused) {
@@ -215,9 +224,10 @@ void run_master_loop(master_loop_state_t *st, game_sync_t *game_sync, game_state
         }
  
         if (check_move_timeout(game_state, st, time(NULL))) {
-            handle_shutdown(game_state, game_sync, st->num_players);
+            //handle_shutdown(game_state, game_sync, st->num_players);
             printf("\n[Master] Timeout sin movimientos válidos. Terminando...\n");
-            break;
+            //break;
+            return 0;
         }
  
         if (ready > 0) {
@@ -232,8 +242,8 @@ void run_master_loop(master_loop_state_t *st, game_sync_t *game_sync, game_state
                         break;
                     }
                     else if(ret_value == -1){
-                        handle_shutdown(game_state, game_sync, st->num_players);
-                        return;
+                        //handle_shutdown(game_state, game_sync, st->num_players);
+                        return -1;
                     }
                 }
             }

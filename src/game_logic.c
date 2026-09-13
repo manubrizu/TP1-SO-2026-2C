@@ -51,9 +51,38 @@ void generate_board(game_state_t *game_state, int seed, int num_players) {
         game_state->board[i] = (rand() % 9) + 1;
     }
 
+    // Determinar las columnas y filas de la cuadrícula según los jugadores (máx 9)
+    int cols, rows;
+    if (num_players <= 2) {
+        cols = num_players; 
+        rows = 1;
+    } else if (num_players <= 4) {
+        cols = 2; 
+        rows = 2;
+    } else if (num_players <= 6) {
+        cols = 3; 
+        rows = 2;
+    } else {
+        cols = 3; 
+        rows = 3;
+    }
+
+    // Calcular el tamaño de cada cuadrante
+    int step_x = game_state->width / cols;
+    int step_y = game_state->height / rows;
+
     for (int id = 0; id < num_players; id++) {
-        int init_x = (game_state->width / (num_players + 1)) * (id + 1);
-        int init_y = (game_state->height / (num_players + 1)) * (id + 1);
+        // Determinar en qué columna y fila de la cuadrícula cae este jugador
+        int col = id % cols;
+        int row = id / cols;
+
+        // Posicionarlo exactamente en el centro de su cuadrante
+        int init_x = (step_x / 2) + (col * step_x);
+        int init_y = (step_y / 2) + (row * step_y);
+
+        // Ajuste de seguridad por posibles errores de truncamiento en divisiones enteras
+        if (init_x >= game_state->width) init_x = game_state->width - 1;
+        if (init_y >= game_state->height) init_y = game_state->height - 1;
 
         int idx = init_y * game_state->width + init_x;
 
