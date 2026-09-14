@@ -27,7 +27,7 @@ int main(int argc, char *argv[]) {
     parse_master_args(argc, argv, &config);
     print_master_config(&config);
 
-    size_t game_state_size = sizeof(game_state_t) + (config.width * config.height);
+    size_t game_state_size = sizeof(game_state_t) + (size_t) config.width * (size_t) config.height;
 
     int error = 0;
     game_state_t *game_state = create_shared_memory(GAME_STATE_SHM, game_state_size, &error);
@@ -70,11 +70,11 @@ int main(int argc, char *argv[]) {
 
     for (int i = 0; i < config.num_players; i++) {
         if(create_player(config.players[i], i, config.width, config.height, player_read_fds, game_state) == -1){
-            handle_shutdown(game_state, game_sync, i+1);
+            handle_shutdown(game_state, game_sync, i);
             close_player_read_fds(player_read_fds, i);
             sync_sems_destroy(game_sync);
             destroy_shared_memory(game_state, game_sync, game_state_size);
-            exit(EXIT_FAILURE); //No se si hacer exit o return
+            exit(EXIT_FAILURE);
         }
     }
 

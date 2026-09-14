@@ -100,7 +100,7 @@ static void print_usage(const char *prog_name) {
 }
 
 static void require_value(const char *optarg, char opt) {
-    if (optarg[0] == '-') {
+    if (optarg[0] == '-' && (optarg[1] < '0' || optarg[1] > '9')) {
         fprintf(stderr, "Error: Missing value for -%c.\n", opt);
         exit(EXIT_FAILURE);
     }
@@ -227,6 +227,9 @@ void parse_master_args(int argc, char *argv[], master_config_t *config) {
         fprintf(stderr, "Error: Unknown argument: %s\n", argv[optind]);
         exit(EXIT_FAILURE);
     }
+
+    config->width = (unsigned short)config->width;
+    config->height = (unsigned short)config->height;
 
     validate_config(config);
 }

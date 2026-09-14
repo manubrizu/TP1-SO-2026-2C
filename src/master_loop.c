@@ -127,6 +127,11 @@ static int process_player_input(int player_idx, master_loop_state_t *st, game_sy
 
     ssize_t bytes_read = read(st->player_read_fds[player_idx], &movement, sizeof(unsigned char));
 
+    if (bytes_read == -1) {
+        perror("read");
+        return -1;
+    }
+
     if (bytes_read > 0) {
         if (!apply_player_movement(state, sync, st, player_idx, movement)) {
             return -1;
