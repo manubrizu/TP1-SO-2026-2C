@@ -70,11 +70,11 @@ int main(int argc, char *argv[]) {
 
     for (int i = 0; i < config.num_players; i++) {
         if(create_player(config.players[i], i, config.width, config.height, player_read_fds, game_state) == -1){
-            handle_shutdown(game_state, game_sync, i+1);
+            handle_shutdown(game_state, game_sync, i);
             close_player_read_fds(player_read_fds, i);
             sync_sems_destroy(game_sync);
             destroy_shared_memory(game_state, game_sync, game_state_size);
-            exit(EXIT_FAILURE); //No se si hacer exit o return
+            exit(EXIT_FAILURE);
         }
     }
 
