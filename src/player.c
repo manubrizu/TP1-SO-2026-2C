@@ -149,7 +149,7 @@ int main(int argc, char *argv[]) {
 
     while(1){
         if (wait_player_turn(game_sync, player_id) == -1) {
-            perror("Error esperando turno del player");
+            perror("sem_wait");
             break;
         }
 
@@ -174,7 +174,7 @@ int main(int argc, char *argv[]) {
         }
 
         if (write(STDOUT_FILENO, &best_direction, sizeof(best_direction)) == -1) {
-            perror("Error al enviar movimiento");
+            perror("write");
             break;
         }
     }

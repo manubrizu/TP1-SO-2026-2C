@@ -12,13 +12,13 @@ void *create_shared_memory(const char *name, size_t size, int * error) {
     int fd = shm_open(name, O_CREAT | O_EXCL | O_RDWR, 0666);
 
     if (fd == -1) {
-        perror("Error al ejecutar shm_open");
+        perror("shm_open");
         *error = 1;
         return NULL;
     }
 
     if (ftruncate(fd, size) == -1) {
-        perror("Error al ejecutar ftruncate");
+        perror("ftruncate");
         close(fd);
         shm_unlink(name);
         *error = 1;
@@ -28,7 +28,7 @@ void *create_shared_memory(const char *name, size_t size, int * error) {
     void *ptr = mmap(NULL, size, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
 
     if (ptr == MAP_FAILED) {
-        perror("Error al ejecutar mmap");
+        perror("mmap");
         close(fd);
         shm_unlink(name);
         *error = 1;
@@ -47,7 +47,7 @@ int connect_game_memory(game_memory_t *memory, unsigned short width, unsigned sh
     int state_fd = shm_open(GAME_STATE_SHM, O_RDONLY, 0);
 
     if (state_fd == -1) {
-        perror("Error al abrir /game_state");
+        perror("shm_open");
         return -1;
     }
 
@@ -55,14 +55,14 @@ int connect_game_memory(game_memory_t *memory, unsigned short width, unsigned sh
     close(state_fd);
 
     if (memory->state == MAP_FAILED) {
-        perror("Error al mapear /game_state");
+        perror("mmap");
         return -1;
     }
 
     int sync_fd = shm_open(GAME_SYNC_SHM, O_RDWR, 0);
 
     if (sync_fd == -1) {
-        perror("Error al abrir /game_sync");
+        perror("shm_open");
         munmap(memory->state, memory->state_size);
         return -1;
     }
@@ -71,7 +71,7 @@ int connect_game_memory(game_memory_t *memory, unsigned short width, unsigned sh
     close(sync_fd);
 
     if (memory->sync == MAP_FAILED) {
-        perror("Error al mapear /game_sync");
+        perror("mmap");
         munmap(memory->state, memory->state_size);
         return -1;
     }

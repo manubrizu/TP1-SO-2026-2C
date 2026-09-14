@@ -27,12 +27,12 @@ static int handle_pending_signals(master_loop_state_t *st, game_sync_t *sync, ga
  
         if (st->has_view) {
             if(sem_post(&sync->view_changed) == -1){
-                perror("Error en sem_post");
+                perror("sem_post");
                 return -1; 
             }
  
             if (wait_view_done(sync) == -1) {
-                perror("Error esperando a la vista");
+                perror("sem_wait");
                 return -1;
             }
         }
@@ -81,12 +81,12 @@ static bool apply_player_movement(game_state_t *state, game_sync_t *sync, master
 
     if (st->has_view) {
         if(sem_post(&sync->view_changed) == -1){
-            perror("Error en sem_post");
+            perror("sem_post");
             return false;
         }
 
         if (wait_view_done(sync) == -1) {
-            perror("Error esperando a la vista");
+            perror("sem_wait");
             sem_post(&sync->player_turn[player_idx]);
             return false;
         }
@@ -99,7 +99,7 @@ static bool apply_player_movement(game_state_t *state, game_sync_t *sync, master
     }
 
     if(sem_post(&sync->player_turn[player_idx]) == -1){
-        perror("Error en sem_post");
+        perror("sem_post");
         return false;
     }
 
@@ -173,7 +173,7 @@ int run_master_loop(master_loop_state_t *st, game_sync_t *game_sync, game_state_
     while (1) {
         
         if(sigprocmask(SIG_BLOCK, &block_mask, NULL) == -1){
-            perror("Error bloqueando señales");
+            perror("sigprocmask");
             return -1;
         }
  
@@ -211,7 +211,7 @@ int run_master_loop(master_loop_state_t *st, game_sync_t *game_sync, game_state_
         }
  
         if(sigprocmask(SIG_UNBLOCK, &block_mask, NULL) == -1){
-            perror("Error desbloqueando señales");
+            perror("sigprocmask");
             return -1;
         }
 

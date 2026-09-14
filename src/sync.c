@@ -35,7 +35,7 @@ int init_sync_memory(game_sync_t *sync) {
 
     for(int i = 0; i < TOTAL_SEMS; i++){
         if(sem_init(sems[i], 1, values[i]) == -1){
-            perror("Error en sem_init");
+            perror("sem_init");
 
             for(int j = 0; j < i; j++){
                 sem_destroy(sems[j]);
@@ -119,11 +119,11 @@ void master_wait_sems(game_sync_t *sync){
 
 int master_post_sems(game_sync_t *sync){
     if(sem_post(&sync->state_mutex) == -1){
-        perror("Error en sem_post");
+        perror("sem_post");
         return -1;
     };
     if(sem_post(&sync->writer_gate) == -1){
-        perror("Error en sem_post");
+        perror("sem_post");
         return -1;
     }
     return 0;
