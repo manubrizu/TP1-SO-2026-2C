@@ -59,7 +59,7 @@ static void print_usage(const char *prog_name) {
 
 static void require_value(const char *optarg, char opt) {
     if (optarg[0] == '-') {
-        fprintf(stderr, "Error: Falta el valor para -%c\n", opt);
+        fprintf(stderr, "Error: Missing value for -%c.\n", opt);
         exit(EXIT_FAILURE);
     }
 }
@@ -152,7 +152,7 @@ void parse_master_args(int argc, char *argv[], master_config_t *config) {
     }
 
     if (optind < argc) {
-        fprintf(stderr, "Error: Argumento desconocido: %s\n", argv[optind]);
+        fprintf(stderr, "Error: Unknown argument: %s\n", argv[optind]);
         exit(EXIT_FAILURE);
     }
 
