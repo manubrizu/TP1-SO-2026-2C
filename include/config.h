@@ -4,16 +4,16 @@
 #include "game.h"
 
 typedef struct {
-    int width;
-    int height;
-    int seed;
-    int timeout;
-    int delay;
+	int width;
+	int height;
+	int seed;
+	int timeout;
+	int delay;
 
-    char *view;
+	char *view;
 
-    char *players[MAX_PLAYERS];
-    int num_players;
+	char *players[MAX_PLAYERS];
+	int num_players;
 } master_config_t;
 
 void init_master_config(master_config_t *config);
