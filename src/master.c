@@ -27,7 +27,7 @@ int main(int argc, char *argv[]) {
     parse_master_args(argc, argv, &config);
     print_master_config(&config);
 
-    size_t game_state_size = sizeof(game_state_t) + (config.width * config.height);
+    size_t game_state_size = sizeof(game_state_t) + (size_t) config.width * (size_t) config.height;
 
     int error = 0;
     game_state_t *game_state = create_shared_memory(GAME_STATE_SHM, game_state_size, &error);
