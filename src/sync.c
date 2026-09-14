@@ -38,7 +38,7 @@ int init_sync_memory(game_sync_t *sync) {
             perror("Error en sem_init");
 
             for(int j = 0; j < i; j++){
-                sem_destroy(sems[i]);
+                sem_destroy(sems[j]);
             }
 
             return -1;
@@ -68,6 +68,7 @@ static int safe_sem_wait(sem_t *sem) {
 
     return result;
 }
+
 
 void start_read(game_sync_t *sync) {
     safe_sem_wait(&sync->writer_gate);

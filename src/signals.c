@@ -5,6 +5,7 @@
 #include <time.h>
 
 #include "signals.h"
+#include "sync.h"
 
 static volatile sig_atomic_t flag_sigterm = 0;
 static volatile sig_atomic_t flag_sigusr1 = 0;
@@ -24,7 +25,7 @@ int setup_game_signals(void) {
 
     sa.sa_handler = signal_handler;
     sigemptyset(&sa.sa_mask);
-    sa.sa_flags = 0;
+    sa.sa_flags = SA_RESTART;
 
     if (sigaction(SIGTERM, &sa, NULL) == -1) {
         perror("Error configurando SIGTERM");
@@ -65,9 +66,9 @@ bool take_sigusr1(void) {
     return true;
 }
 
-void handle_pause(game_state_t *game_state, game_sync_t *game_sync, time_t *last_valid_move_time) {
-    sem_wait(&game_sync->writer_gate);
-    sem_wait(&game_sync->state_mutex);
+int handle_pause(game_state_t *game_state, game_sync_t *game_sync, time_t *last_valid_move_time) {
+    
+    master_wait_sems(game_sync);
 
     game_state->is_paused = !game_state->is_paused;
 
@@ -78,29 +79,35 @@ void handle_pause(game_state_t *game_state, game_sync_t *game_sync, time_t *last
         *last_valid_move_time += paused_duration;
     }
 
-    sem_post(&game_sync->state_mutex);
-    sem_post(&game_sync->writer_gate);
+    
+    if(master_post_sems(game_sync) == -1){
+        return -1;
+    }
+
+    return 0;
 }
 
 void handle_shutdown(game_state_t *gs, game_sync_t *sync, int num_players) {
-    sem_wait(&sync->writer_gate);
-    sem_wait(&sync->state_mutex);
+    
+    master_wait_sems(sync);
     gs->is_finished = true;
-    sem_post(&sync->state_mutex);
-    sem_post(&sync->writer_gate);
+    
+    master_post_sems(sync);
 
-    // liberar a jugadores y vista si estan esperando en semaforos
-    // para que puedan chequear is_finished y salir solos
     for (int i = 0; i < num_players; i++) {
-        sem_post(&sync->player_turn[i]);
+        if(sem_post(&sync->player_turn[i]) == -1){
+            perror("Error en sem_post");
+        }
     }
-    sem_post(&sync->view_changed);
+    if(sem_post(&sync->view_changed) == -1){
+        perror("Error en sem_post");
+    }
 
     typedef struct {
         pid_t pid;
         int status;
-        int player_id; // -1 si es la vista
-    } exited_process_t; //struct para procesos terminados
+        int player_id;
+    } exited_process_t;
 
     exited_process_t results[10]; 
     int exited_count = 0;
@@ -127,17 +134,14 @@ void handle_shutdown(game_state_t *gs, game_sync_t *sync, int num_players) {
         int st = results[i].status;
         int id = results[i].player_id;
 
-        if (WIFEXITED(st)) {
+        if (WIFEXITED(st) || WIFSIGNALED(st)) {
+            const char *cause = WIFEXITED(st) ? "exited" : "terminated by signal";
+            int code = WIFEXITED(st) ? WEXITSTATUS(st) : WTERMSIG(st);
+
             if (id != -1) {
-                printf("Player player (%d) exited (%d) with a score of %u / %u / %u\n", id, WEXITSTATUS(st), gs->players[id].score, gs->players[id].cont_valid_moves, gs->players[id].cont_inv_moves);
+                printf("Player player (%d) %s (%d) with a score of %u / %u / %u\n", id, cause, code, gs->players[id].score, gs->players[id].cont_valid_moves, gs->players[id].cont_inv_moves);
             } else {
-                printf("View process (PID %d) exited (%d)\n", p, WEXITSTATUS(st));
-            }
-        } else if (WIFSIGNALED(st)) {
-            if (id != -1) {
-                printf("Player player (%d) terminated by signal (%d) with a score of %u / %u / %u\n", id, WTERMSIG(st), gs->players[id].score, gs->players[id].cont_valid_moves, gs->players[id].cont_inv_moves);
-            } else {
-                printf("View process (PID %d) terminated by signal (%d)\n", p, WTERMSIG(st));
+                printf("View process (PID %d) %s (%d)\n", p, cause, code);
             }
         }
     }

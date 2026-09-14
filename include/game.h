@@ -61,4 +61,7 @@ typedef struct {
     sem_t player_turn[MAX_PLAYERS];     // Le indican a cada jugador que puede enviar 1 movimiento
 } game_sync_t;
 
+static const int dx[8] = { 0,  1, 1, 1, 0, -1, -1, -1};
+static const int dy[8] = {-1, -1, 0, 1, 1,  1,  0, -1};
+
 #endif

@@ -69,11 +69,9 @@ int main(int argc, char *argv[]) {
     int player_read_fds[MAX_PLAYERS];
 
     for (int i = 0; i < config.num_players; i++) {
-        if(create_player(config.players[i], i, config.width, config.height, &player_read_fds[i], game_state) == -1){
+        if(create_player(config.players[i], i, config.width, config.height, player_read_fds, game_state) == -1){
             handle_shutdown(game_state, game_sync, i+1);
-            for(int j = 0; j < i; j++){
-                close(player_read_fds[j]);
-            }
+            close_player_read_fds(player_read_fds, i);
             sync_sems_destroy(game_sync);
             destroy_shared_memory(game_state, game_sync, game_state_size);
             exit(EXIT_FAILURE); //No se si hacer exit o return
@@ -83,11 +81,12 @@ int main(int argc, char *argv[]) {
     master_loop_state_t loop_state;
     master_loop_state_init(&loop_state, config.num_players, player_read_fds, config.timeout, config.delay, config.view != NULL, config.scheduler, config.tickets);
  
-    run_master_loop(&loop_state, game_sync, game_state);
+    int ret_value = run_master_loop(&loop_state, game_sync, game_state);
 
+    handle_shutdown(game_state, game_sync, config.num_players);
     close_player_read_fds(player_read_fds, config.num_players);
     sync_sems_destroy(game_sync);
     destroy_shared_memory(game_state, game_sync, game_state_size);
 
-    return 0;
+    return (ret_value == -1) ? EXIT_FAILURE : 0;
 }

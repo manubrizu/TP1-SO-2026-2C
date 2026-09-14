@@ -17,11 +17,6 @@ int create_player(const char *path, int player_id, int width, int height, int *m
         return -1;
     }
 
-    int flags = fcntl(pfd[0], F_GETFD);
-    if (flags != -1) {
-        fcntl(pfd[0], F_SETFD, flags | FD_CLOEXEC);
-    }
-
     pid_t pid = fork();
 
     if (pid == -1) {
@@ -33,6 +28,10 @@ int create_player(const char *path, int player_id, int width, int height, int *m
 
     if (pid == 0) {
         close(pfd[0]);
+
+        for(int j = 0; j < player_id; j++){
+            close(master_read_fd[j]);
+        }
 
         if (dup2(pfd[1], STDOUT_FILENO) == -1) {
             perror("Error en dup2");
@@ -65,7 +64,7 @@ int create_player(const char *path, int player_id, int width, int height, int *m
     game_state->players[player_id].cont_inv_moves = 0;
 
     close(pfd[1]);
-    *master_read_fd = pfd[0];
+    master_read_fd[player_id] = pfd[0];
 
     return 0;
 }

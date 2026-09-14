@@ -1,7 +1,7 @@
 // This is a personal academic project. Dear PVS-Studio, please check it.
 // PVS-Studio Static Code Analyzer for C, C++ and C#: http://www.viva64.com
 #include <ncurses.h>
-
+#include <term.h>
 #include "game.h"
 #include "shared_memory.h"
 #include "sync.h"
@@ -146,11 +146,18 @@ int main(int argc, char *argv[]) {
     game_state_t *state = memory.state;
     game_sync_t *sync = memory.sync;
 
-    setenv("TERM", "xterm-256color", 1); // para que funcione el ncurses
-    initscr();
-    cbreak();                           // Deshabilita el buffer de líneas (reacción inmediata)
-    // noecho();                        // No imprime las teclas que tocamos
-    curs_set(0);                        // Oculta el cursor parpadeante
+    setenv("TERM", "xterm-256color", 1);
+
+    SCREEN *screen = newterm(NULL, stdout, stdin);
+    if (screen == NULL) {
+        fprintf(stderr, "Error al inicializar ncurses (newterm)\n");
+        disconnect_game_memory(&memory);
+        return EXIT_FAILURE;
+    }
+    set_term(screen);
+
+    cbreak();
+    curs_set(0);
     setup_colors();
 
     bool keep_running = true;
@@ -173,6 +180,15 @@ int main(int argc, char *argv[]) {
     }
 
     endwin();
+
+    if (screen != NULL) {
+        delscreen(screen);
+        screen = NULL;
+    }
+
+    if (cur_term != NULL) {
+        del_curterm(cur_term);
+    }
 
     printf("Juego finalizado\n");
     

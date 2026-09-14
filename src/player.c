@@ -8,10 +8,6 @@
 #include "shared_memory.h"
 #include "sync.h"
 
-
-//DESPLAZAMIENTOS PARA LAS 8 DIRECCIONES
-const int dx[8] = { 0,  1, 1, 1, 0, -1, -1, -1};
-const int dy[8] = {-1, -1, 0, 1, 1,  1,  0, -1};
 typedef struct {
     int x;
     int y;
@@ -45,10 +41,6 @@ int bfs_reachable_cells(const game_state_t *state, int start_x, int start_y) {
 
     int reachable = 0;
 
-
-    /*
-     * Agregamos la posición candidata como inicio.
-     */
     queue[tail++] = (position_t){
         .x = start_x,
         .y = start_y
@@ -117,12 +109,6 @@ int choose_best_move(const game_state_t *state, unsigned short x, unsigned short
             continue;
         }
 
-        /*
-         * Prioridad:
-         *
-         * 1. Mayor región accesible
-         * 2. En empate, mayor recompensa
-         */
         if (!found_move || region > best_region || (region == best_region && reward > best_reward)) {
             found_move = 1;
 
@@ -152,11 +138,6 @@ int main(int argc, char *argv[]) {
         return 1;
     }
 
-    fprintf(stderr, "Player iniciado\n");
-    fprintf(stderr, "Width: %hu\n", width);
-    fprintf(stderr, "Height: %hu\n", height);
-    fprintf(stderr, "ID: %hhu\n", player_id);
-
     game_memory_t memory;
 
     if (connect_game_memory(&memory, width, height) == -1) {
@@ -166,19 +147,14 @@ int main(int argc, char *argv[]) {
     game_state_t *game_state = memory.state;
     game_sync_t *game_sync = memory.sync;
 
-    //LOGICA PARA DECIDIR MEJOR DIRECCION
     while(1){
-
-        // Esperar que el master haya procesado nuestro movimiento anterior
         if (wait_player_turn(game_sync, player_id) == -1) {
             perror("Error esperando turno del player");
             break;
         }
 
-        // ENTRAR COMO LECTOR
         start_read(game_sync);
 
-        // Ahora sí podemos leer game_state
         if(game_state->is_finished){
             end_read(game_sync);
             break;
@@ -191,7 +167,6 @@ int main(int argc, char *argv[]) {
         
         int found_move = choose_best_move(game_state, x, y, &best_direction);
 
-        // YA TERMINAMOS DE LEER
         end_read(game_sync);
         
         if (!found_move) {
@@ -204,7 +179,6 @@ int main(int argc, char *argv[]) {
         }
     }
 
-    //LIBERAR MEMORIA COMPARTIDA
     disconnect_game_memory(&memory);
 
     return 0;
