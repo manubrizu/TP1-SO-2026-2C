@@ -202,7 +202,7 @@ int run_master_loop(master_loop_state_t *st, game_sync_t *game_sync, game_state_
 
 		struct timespec ts;
 		ts.tv_sec = 0;
-		ts.tv_nsec = 100 * 1000000; // 100ms (trade-off entre baja latencia y chequeo frecuente)
+		ts.tv_nsec = 100 * 1000000;
 
 		int ready = pselect(max_fd + 1, &read_fds, NULL, NULL, &ts, &empty_mask);
 		if (ready == -1) {

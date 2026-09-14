@@ -1,5 +1,4 @@
 # ClangFormat Style Config
-
 AlignAfterOpenBracket: Align
 AlignOperands: true
 AlignTrailingComments: true
@@ -16,10 +15,10 @@ BinPackParameters: true
 BreakBeforeBinaryOperators: None
 BreakBeforeBraces: Custom
 BraceWrapping:
-  AfterControlStatement: false
-  AfterFunction: false
-  AfterStruct: false
-  BeforeElse: true
+    AfterControlStatement: false
+    AfterFunction: false
+    AfterStruct: false
+    BeforeElse: true
 BreakBeforeTernaryOperators: false
 ColumnLimit: 120
 IndentCaseLabels: true
@@ -41,4 +40,8 @@ SpacesInContainerLiterals: false
 SpacesInParentheses: false
 SpacesInSquareBrackets: false
 TabWidth: 4
+<<<<<<< HEAD
 UseTab: Always
+=======
+UseTab: Always
+>>>>>>> main
