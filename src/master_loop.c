@@ -15,30 +15,30 @@
 #include "signals.h"
 #include "config.h"
  
-static bool handle_pending_signals(master_loop_state_t *st, game_sync_t *sync, game_state_t *state) {
+static int handle_pending_signals(master_loop_state_t *st, game_sync_t *sync, game_state_t *state) {
     if (take_sigterm()) {
-        return true;
+        return 1;
     }
  
     if (take_sigusr1()) {
         if(handle_pause(state, sync, &st->last_valid_move_time) == -1){
-            return true;
+            return -1;
         }
  
         if (st->has_view) {
             if(sem_post(&sync->view_changed) == -1){
                 perror("Error en sem_post");
-                return true; 
+                return -1; 
             }
  
             if (wait_view_done(sync) == -1) {
                 perror("Error esperando a la vista");
-                return true;
+                return -1;
             }
         }
     }
  
-    return false;
+    return 0;
 }
  
 
@@ -163,7 +163,6 @@ int run_master_loop(master_loop_state_t *st, game_sync_t *game_sync, game_state_
     build_signal_masks(&block_mask, &empty_mask);
  
     if (setup_game_signals() == -1) {
-        //handle_shutdown(game_state, game_sync, st->num_players);
         return -1;
     }
  
@@ -175,14 +174,16 @@ int run_master_loop(master_loop_state_t *st, game_sync_t *game_sync, game_state_
         
         if(sigprocmask(SIG_BLOCK, &block_mask, NULL) == -1){
             perror("Error bloqueando señales");
-            //handle_shutdown(game_state, game_sync, st->num_players);
-            //break;
             return -1;
         }
  
-        if (handle_pending_signals(st, game_sync, game_state)) {
-            //break;
+        int signals = handle_pending_signals(st, game_sync, game_state);
+
+        if (signals == -1) {
             return -1;
+        }
+        else if(signals == 1){
+            return 0;
         }
  
         if (game_state->is_finished) return 0;
@@ -193,8 +194,6 @@ int run_master_loop(master_loop_state_t *st, game_sync_t *game_sync, game_state_
  
         if (active_players == 0) {
             printf("Todos los jugadores están bloqueados\n");
-            //handle_shutdown(game_state, game_sync, st->num_players);
-            //break;
             return 0;
         }
  
@@ -208,14 +207,11 @@ int run_master_loop(master_loop_state_t *st, game_sync_t *game_sync, game_state_
                 continue;
             }
             perror("pselect");
-            //break;
             return -1;
         }
  
         if(sigprocmask(SIG_UNBLOCK, &block_mask, NULL) == -1){
             perror("Error desbloqueando señales");
-            //handle_shutdown(game_state, game_sync, st->num_players);
-            //break;
             return -1;
         }
 
@@ -224,9 +220,7 @@ int run_master_loop(master_loop_state_t *st, game_sync_t *game_sync, game_state_
         }
  
         if (check_move_timeout(game_state, st, time(NULL))) {
-            //handle_shutdown(game_state, game_sync, st->num_players);
             printf("\n[Master] Timeout sin movimientos válidos. Terminando...\n");
-            //break;
             return 0;
         }
  
@@ -242,7 +236,6 @@ int run_master_loop(master_loop_state_t *st, game_sync_t *game_sync, game_state_
                         break;
                     }
                     else if(ret_value == -1){
-                        //handle_shutdown(game_state, game_sync, st->num_players);
                         return -1;
                     }
                 }
