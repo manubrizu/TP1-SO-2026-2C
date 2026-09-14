@@ -7,6 +7,7 @@
 
 typedef enum {
     SCHED_RR,
+    SCHED_WRR,
     SCHED_LOTTERY,
     SCHED_STRIDE
 } sched_type_t;
@@ -17,6 +18,8 @@ typedef struct {
     int last_served_player;
 
     unsigned int tickets[MAX_PLAYERS];
+
+    long long current_weight[MAX_PLAYERS];
 
     unsigned int stride[MAX_PLAYERS];
     unsigned long pass[MAX_PLAYERS];

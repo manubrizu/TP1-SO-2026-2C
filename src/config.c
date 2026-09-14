@@ -53,8 +53,8 @@ static void validate_config(master_config_t *config) {
     }
 
     if (config->tickets_provided && config->ticket_count != config->num_players) {
-        fprintf(stderr, "Error: Debe haber un valor de tickets por jugador\n");
-        fprintf(stderr, "Jugadores: %d | Tickets: %d\n", config->num_players, config->ticket_count);
+        fprintf(stderr, "Error: There must be one ticket value per player.\n");
+        fprintf(stderr, "Players: %d | Tickets: %d\n", config->num_players, config->ticket_count);
         exit(EXIT_FAILURE);
     }
 }
@@ -73,7 +73,7 @@ static void parse_tickets(const char *text, master_config_t *config) {
 
     while (token != NULL) {
         if (config->ticket_count >= MAX_PLAYERS) {
-            fprintf(stderr, "Error: Demasiados valores de tickets\n");
+            fprintf(stderr, "Error: Too many ticket values.\n");
             free(copy);
             exit(EXIT_FAILURE);
         }
@@ -81,7 +81,7 @@ static void parse_tickets(const char *text, master_config_t *config) {
         int value = parse_int(token, "-k");
 
         if (value <= 0) {
-            fprintf(stderr, "Error: Los tickets deben ser mayores a 0\n");
+            fprintf(stderr, "Error: Tickets must be greater than 0.\n");
             free(copy);
             exit(EXIT_FAILURE);
         }
@@ -101,7 +101,7 @@ static void print_usage(const char *prog_name) {
 
 static void require_value(const char *optarg, char opt) {
     if (optarg[0] == '-') {
-        fprintf(stderr, "Error: Falta el valor para -%c\n", opt);
+        fprintf(stderr, "Error: Missing value for -%c.\n", opt);
         exit(EXIT_FAILURE);
     }
 }
@@ -192,13 +192,16 @@ void parse_master_args(int argc, char *argv[], master_config_t *config) {
             case 'a':
                 if (strcmp(optarg, "rr") == 0) {
                     config->scheduler = SCHED_RR;
+                } 
+                else if (strcmp(optarg, "wrr") == 0) {
+                    config->scheduler = SCHED_WRR;
                 } else if (strcmp(optarg, "lottery") == 0) {
                     config->scheduler = SCHED_LOTTERY;
                 } else if (strcmp(optarg, "stride") == 0) {
                     config->scheduler = SCHED_STRIDE;
                 } else {
-                    fprintf(stderr, "Error: Scheduler invalido: %s\n", optarg);
-                    fprintf(stderr, "Opciones validas: rr, lottery, stride\n");
+                    fprintf(stderr, "Error: Invalid scheduler: %s\n", optarg);
+                    fprintf(stderr, "Valid options: rr, wrr, lottery, stride\n");
                     exit(EXIT_FAILURE);
                 }
 
@@ -221,7 +224,7 @@ void parse_master_args(int argc, char *argv[], master_config_t *config) {
     }
 
     if (optind < argc) {
-        fprintf(stderr, "Error: Argumento desconocido: %s\n", argv[optind]);
+        fprintf(stderr, "Error: Unknown argument: %s\n", argv[optind]);
         exit(EXIT_FAILURE);
     }
 

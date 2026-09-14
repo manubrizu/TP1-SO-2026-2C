@@ -20,6 +20,7 @@ void scheduler_init(sched_t *scheduler, sched_type_t type, int num_players, cons
 
     for (int i = 0; i < num_players; i++) {
         scheduler->tickets[i] = tickets[i];
+        scheduler->current_weight[i] = 0;
         scheduler->stride[i] = STRIDE_LARGE_NUMBER / scheduler->tickets[i];
         scheduler->pass[i] = 0;
     }
@@ -42,6 +43,31 @@ static int select_round_robin(sched_t *scheduler, int num_players, int *player_r
     }
 
     return -1;
+}
+
+static int select_weighted_round_robin(sched_t *scheduler, int num_players, int *player_read_fds, bool *players_blocked, fd_set *read_fds) {
+    int selected_player = -1;
+    long long total_weight = 0;
+
+    for (int i = 0; i < num_players; i++) {
+        if (!is_ready(i, player_read_fds, players_blocked, read_fds)) {
+            continue;
+        }
+
+        scheduler->current_weight[i] += scheduler->tickets[i];
+        total_weight += scheduler->tickets[i];
+
+        if (selected_player == -1 || scheduler->current_weight[i] > scheduler->current_weight[selected_player]) {
+            selected_player = i;
+        }
+    }
+
+    if (selected_player != -1) {
+        scheduler->current_weight[selected_player] -= total_weight;
+        scheduler->last_served_player = selected_player;
+    }
+
+    return selected_player;
 }
 
 static int select_lottery(sched_t *scheduler, int num_players, int *player_read_fds, bool *players_blocked, fd_set *read_fds) {
@@ -104,6 +130,9 @@ int scheduler_select_player(sched_t *scheduler, int num_players, int *player_rea
         case SCHED_RR:
             return select_round_robin(scheduler, num_players, player_read_fds, players_blocked, read_fds);
 
+        case SCHED_WRR:
+            return select_weighted_round_robin(scheduler, num_players, player_read_fds, players_blocked, read_fds);
+
         case SCHED_LOTTERY:
             return select_lottery(scheduler, num_players, player_read_fds, players_blocked, read_fds);
 
@@ -119,6 +148,9 @@ const char * scheduler_name(sched_type_t type) {
     switch (type) {
         case SCHED_RR:
             return "Round Robin";
+        
+        case SCHED_WRR:
+            return "Weighted Round Robin";
 
         case SCHED_LOTTERY:
             return "Lottery";
