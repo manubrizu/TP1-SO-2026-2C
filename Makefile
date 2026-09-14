@@ -16,4 +16,7 @@ master: src/master.c src/master_loop.c src/shared_memory.c src/sync.c src/proces
 clean:
 	rm -f player view master
 
+format:
+	clang-format -style=file --sort-includes --Werror -i ./src/*.c ./include/*.h
+
 .PHONY: all clean

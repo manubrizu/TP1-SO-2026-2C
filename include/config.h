@@ -4,22 +4,22 @@
 #include "game.h"
 #include "scheduler.h"
 typedef struct {
-    int width;
-    int height;
-    int seed;
-    int timeout;
-    int delay;
+	int width;
+	int height;
+	int seed;
+	int timeout;
+	int delay;
 
-    char *view;
+	char *view;
 
-    char *players[MAX_PLAYERS];
-    int num_players;
+	char *players[MAX_PLAYERS];
+	int num_players;
 
-    sched_type_t scheduler;
+	sched_type_t scheduler;
 
-    unsigned int tickets[MAX_PLAYERS];
-    int ticket_count;
-    bool tickets_provided;
+	unsigned int tickets[MAX_PLAYERS];
+	int ticket_count;
+	bool tickets_provided;
 } master_config_t;
 
 void init_master_config(master_config_t *config);
