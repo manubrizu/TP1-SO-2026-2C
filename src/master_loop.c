@@ -137,11 +137,9 @@ static int process_player_input(int player_idx, master_loop_state_t *st, game_sy
 		st->last_served_player = player_idx;
 		return 1;
 	}
-
-	if (bytes_read == 0) {
-		if (mark_player_blocked(state, sync, st, player_idx) == -1) {
-			return -1;
-		}
+	
+	if (mark_player_blocked(state, sync, st, player_idx) == -1) {
+		return -1;
 	}
 
 	return 0;
