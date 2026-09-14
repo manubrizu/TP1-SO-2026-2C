@@ -54,7 +54,7 @@ static void validate_config(master_config_t *config) {
 }
 
 static void print_usage(const char *prog_name) {
-    fprintf(stderr, "Usage: %s [-w width] [-h height] [-d delay] [-s seed] [-v view] [-t timeout] [-i] -p player1 player2 ...\n", prog_name);
+    fprintf(stderr, "Usage: %s [-w width] [-h height] [-d delay] [-s seed] [-v view] [-t timeout] -p player1 player2 ...\n", prog_name);
 }
 
 static void require_value(const char *optarg, char opt) {
