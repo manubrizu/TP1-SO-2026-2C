@@ -257,6 +257,10 @@ La función del scheduler recibe el conjunto de descriptores listos producido po
 
 Los pipes de lectura del master quedaban abiertos en los procesos hijos. Se resolvió utilizando como argumento un arreglo con los files descriptors permitiendo a los procesos hijos cerrar dichos files descriptors.
 
+### Problema Valgrind
+
+A la hora de ejecutar el analisis de Valgrind se pueden observar memory leaks en el proceso 'view', sin embargo en el leak summary se observan 0 bytes como definitely lost, indirectly lost o possibly lost. Esto se debe al uso de la librería 'ncurses' y no por un mal uso de memoria dinámica dentro del 'view.c'.
+
 ## Análisis y herramientas
 
 ### PVS-Studio
