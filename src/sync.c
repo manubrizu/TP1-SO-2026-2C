@@ -38,7 +38,7 @@ int init_sync_memory(game_sync_t *sync) {
             perror("Error en sem_init");
 
             for(int j = 0; j < i; j++){
-                sem_destroy(sems[i]);
+                sem_destroy(sems[j]);
             }
 
             return -1;

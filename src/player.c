@@ -8,8 +8,6 @@
 #include "shared_memory.h"
 #include "sync.h"
 
-const int dx[8] = { 0,  1, 1, 1, 0, -1, -1, -1};
-const int dy[8] = {-1, -1, 0, 1, 1,  1,  0, -1};
 typedef struct {
     int x;
     int y;
@@ -139,11 +137,6 @@ int main(int argc, char *argv[]) {
         fprintf(stderr, "Player ID invalido\n");
         return 1;
     }
-
-    fprintf(stderr, "Player iniciado\n");
-    fprintf(stderr, "Width: %hu\n", width);
-    fprintf(stderr, "Height: %hu\n", height);
-    fprintf(stderr, "ID: %hhu\n", player_id);
 
     game_memory_t memory;
 

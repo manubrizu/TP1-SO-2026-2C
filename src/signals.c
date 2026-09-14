@@ -125,17 +125,14 @@ void handle_shutdown(game_state_t *gs, game_sync_t *sync, int num_players) {
         int st = results[i].status;
         int id = results[i].player_id;
 
-        if (WIFEXITED(st)) {
+        if (WIFEXITED(st) || WIFSIGNALED(st)) {
+            const char *cause = WIFEXITED(st) ? "exited" : "terminated by signal";
+            int code = WIFEXITED(st) ? WEXITSTATUS(st) : WTERMSIG(st);
+
             if (id != -1) {
-                printf("Player player (%d) exited (%d) with a score of %u / %u / %u\n", id, WEXITSTATUS(st), gs->players[id].score, gs->players[id].cont_valid_moves, gs->players[id].cont_inv_moves);
+                printf("Player player (%d) %s (%d) with a score of %u / %u / %u\n", id, cause, code, gs->players[id].score, gs->players[id].cont_valid_moves, gs->players[id].cont_inv_moves);
             } else {
-                printf("View process (PID %d) exited (%d)\n", p, WEXITSTATUS(st));
-            }
-        } else if (WIFSIGNALED(st)) {
-            if (id != -1) {
-                printf("Player player (%d) terminated by signal (%d) with a score of %u / %u / %u\n", id, WTERMSIG(st), gs->players[id].score, gs->players[id].cont_valid_moves, gs->players[id].cont_inv_moves);
-            } else {
-                printf("View process (PID %d) terminated by signal (%d)\n", p, WTERMSIG(st));
+                printf("View process (PID %d) %s (%d)\n", p, cause, code);
             }
         }
     }

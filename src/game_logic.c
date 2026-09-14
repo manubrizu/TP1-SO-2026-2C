@@ -3,6 +3,7 @@
 #include <stdlib.h>
 
 #include "game_logic.h"
+#include "game.h"
 
 bool validate_movement(game_state_t * game_state, int player_id, unsigned char movement){
 
@@ -10,9 +11,6 @@ bool validate_movement(game_state_t * game_state, int player_id, unsigned char m
         game_state->players[player_id].cont_inv_moves++;
         return false;
     }
-
-    int dx[8] = {0, 1, 1, 1, 0, -1, -1, -1};
-    int dy[8] = {-1, -1, 0, 1, 1, 1, 0, -1};
 
     int curr_x = game_state->players[player_id].x;
     int curr_y = game_state->players[player_id].y;
