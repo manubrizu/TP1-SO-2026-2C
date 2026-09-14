@@ -8,21 +8,20 @@
 
 void setup_colors() {
     start_color();
-    // use_default_colors();
-    init_pair(1, COLOR_WHITE, 27);  // J0: azul
-    init_pair(2, COLOR_BLACK, 198); // J1: rosa
-    init_pair(3, COLOR_BLACK, 87);  // J2: celeste
-    init_pair(4, COLOR_BLACK, 226); // J3: Amarillo 
-    init_pair(5, COLOR_BLACK, 208); // J4: Naranja
-    init_pair(6, COLOR_WHITE, 93);  // J5: Violeta
-    init_pair(7, COLOR_BLACK, 118); // J6: Verde Lima
-    init_pair(8, COLOR_BLACK, 213); // J7: Rosa Pastel
-    init_pair(9, COLOR_WHITE, 196); // J8: Rojo
+    init_pair(1, COLOR_WHITE, 27);  // jugador 1 (azul)
+    init_pair(2, COLOR_BLACK, 198); // jugador 2 (rosa)
+    init_pair(3, COLOR_BLACK, 87);  // jugador 3 (celeste)
+    init_pair(4, COLOR_BLACK, 226); // jugador 4 (amarillo)
+    init_pair(5, COLOR_BLACK, 208); // jugador 5 (naranja)
+    init_pair(6, COLOR_WHITE, 93);  // jugador 6 (violeta)
+    init_pair(7, COLOR_BLACK, 118); // jugador 7 (verde)
+    init_pair(8, COLOR_BLACK, 213); // jugador 8 (rosa pastel)
+    init_pair(9, COLOR_WHITE, 196); // jugador 9 (rojo)
     
     init_pair(10, COLOR_YELLOW, COLOR_BLACK); // valores de las celdas
-    init_pair(11, 87, COLOR_BLACK);   // textos
+    init_pair(11, 87, COLOR_BLACK); // textos
     init_pair(12, 27, COLOR_BLACK); // títulos
-    init_pair(13, COLOR_WHITE, COLOR_BLACK);  // fondo 
+    init_pair(13, COLOR_WHITE, COLOR_BLACK); // fondo 
 }
 
 void print_game_state(game_state_t *state) {
@@ -30,9 +29,8 @@ void print_game_state(game_state_t *state) {
     clear();
 
     int term_h, term_w;
-    getmaxyx(stdscr, term_h, term_w); // dimensiones terminal
+    getmaxyx(stdscr, term_h, term_w);
 
-    // para centrar el tablero
     int board_w = state->width * 3; 
     int board_h = state->height;
     int start_x = (term_w - board_w) / 2;
@@ -40,7 +38,6 @@ void print_game_state(game_state_t *state) {
     if (start_x < 0) start_x = 0;
     if (start_y < 0) start_y = 0;
 
-    // título y estado
     attron(COLOR_PAIR(12) | A_BOLD);
     mvprintw(start_y - 4, (term_w - 20) / 2, "=== CHOMP CHAMPS ===");
     attroff(COLOR_PAIR(12) | A_BOLD);
@@ -48,11 +45,10 @@ void print_game_state(game_state_t *state) {
     attron(COLOR_PAIR(11));
     char info[100];
     const char *st = state->is_finished ? "[FINALIZADO]" : (state->is_paused ? "[PAUSADO]" : "[EN CURSO]");
-    sprintf(info, "Tablero: %hu x %hu | Jugadores: %d    Estado: %s", state->width, state->height, state->num_players, st);
+    snprintf(info, sizeof(info), "Tablero: %hu x %hu | Jugadores: %d    Estado: %s", state->width, state->height, state->num_players, st);
     mvprintw(start_y - 2, (term_w - strlen(info)) / 2, "%s", info);
     attroff(COLOR_PAIR(11));
 
-    // marco tablero
     WINDOW *board_win = newwin(board_h + 2, board_w + 2, start_y - 1, start_x - 1);
 
     if (board_win == NULL) {
@@ -64,7 +60,6 @@ void print_game_state(game_state_t *state) {
     wbkgd(board_win, COLOR_PAIR(13)); 
     box(board_win, 0, 0);
 
-    // tablero
     for (unsigned short y = 0; y < state->height; y++) {
         for (unsigned short x = 0; x < state->width; x++) {
             int index = y * state->width + x;
@@ -100,26 +95,38 @@ void print_game_state(game_state_t *state) {
     attron(A_BOLD);
     mvprintw(stats_y++, (term_w - strlen(title)) / 2, "%s", title);
     attroff(A_BOLD);
+    stats_y++;
+
+    char header[100];
+    snprintf(header, sizeof(header), "%-12s %-15s %6s   %-10s   %6s   %6s   %-10s", "Jugador", "Nombre", "Puntos", "Posicion", "Val.", "Inv.", "Estado");
+    int table_start = (term_w - strlen(header)) / 2;
+
+    if (table_start < 0) {
+        table_start = 0;
+    }
+
+    attron(A_BOLD);
+    mvprintw(stats_y++, table_start, "%s", header);
+    attroff(A_BOLD);
+
+    const char *separator = "-------------------------------------------------------------------------------";
+    mvprintw(stats_y++, table_start, "%s", separator);
     
     int limit = state->num_players > MAX_PLAYERS ? MAX_PLAYERS : state->num_players;
     for (int i = 0; i < limit; i++) {
         player_t *p = &state->players[i];
-
-        char full_line[200];
-
-        sprintf(full_line, " Jugador %d [%.15s] -> Puntos: %u | Pos: (%hu,%hu) | Val: %u | Inv: %u | Bloqueado: %s ", i, p->name, p->score, p->x, p->y, p->cont_valid_moves, p->cont_inv_moves, p->is_blocked ? "SI" : "NO");
-
-        int stat_start = (term_w - strlen(full_line)) / 2;
-
-        if (stat_start < 0) {
-            stat_start = 0;
-        }
+        move(stats_y, table_start);
 
         attron(COLOR_PAIR(i + 1));
-        mvprintw(stats_y, stat_start, " Jugador %d ", i);
+        printw("Jugador %-4d", i); 
         attroff(COLOR_PAIR(i + 1));
 
-        mvprintw(stats_y++, stat_start + 11, "[%.15s] -> Puntos: %u | Pos: (%hu,%hu) | Val: %u | Inv: %u | Bloqueado: %s", p->name, p->score, p->x, p->y, p->cont_valid_moves, p->cont_inv_moves, p->is_blocked ? "SI" : "NO");
+        char pos_str[16];
+        snprintf(pos_str, sizeof(pos_str), "(%hu,%hu)", p->x, p->y);
+
+        printw(" %-15.15s %6u   %-10s   %6u   %6u   %-10s", p->name, p->score, pos_str, p->cont_valid_moves, p->cont_inv_moves, p->is_blocked ? "BLOQUEADO" : "LIBRE");
+
+        stats_y++;
     }
     
     refresh();           
