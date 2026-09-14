@@ -17,7 +17,7 @@ typedef struct {
  
 void master_loop_state_init(master_loop_state_t *st, int num_players, int *player_read_fds, int timeout, int delay, bool has_view);
  
-void run_master_loop(master_loop_state_t *st, game_sync_t *game_sync, game_state_t *game_state);
+int run_master_loop(master_loop_state_t *st, game_sync_t *game_sync, game_state_t *game_state);
  
 #endif
  

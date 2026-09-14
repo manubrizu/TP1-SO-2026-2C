@@ -5,6 +5,7 @@
 #include <time.h>
 
 #include "signals.h"
+#include "sync.h"
 
 static volatile sig_atomic_t flag_sigterm = 0;
 static volatile sig_atomic_t flag_sigusr1 = 0;
@@ -65,9 +66,9 @@ bool take_sigusr1(void) {
     return true;
 }
 
-void handle_pause(game_state_t *game_state, game_sync_t *game_sync, time_t *last_valid_move_time) {
-    sem_wait(&game_sync->writer_gate);
-    sem_wait(&game_sync->state_mutex);
+int handle_pause(game_state_t *game_state, game_sync_t *game_sync, time_t *last_valid_move_time) {
+    
+    master_wait_sems(game_sync);
 
     game_state->is_paused = !game_state->is_paused;
 
@@ -78,21 +79,29 @@ void handle_pause(game_state_t *game_state, game_sync_t *game_sync, time_t *last
         *last_valid_move_time += paused_duration;
     }
 
-    sem_post(&game_sync->state_mutex);
-    sem_post(&game_sync->writer_gate);
+    
+    if(master_post_sems(game_sync) == -1){
+        return -1;
+    }
+
+    return 0;
 }
 
 void handle_shutdown(game_state_t *gs, game_sync_t *sync, int num_players) {
-    sem_wait(&sync->writer_gate);
-    sem_wait(&sync->state_mutex);
+    
+    master_wait_sems(sync);
     gs->is_finished = true;
-    sem_post(&sync->state_mutex);
-    sem_post(&sync->writer_gate);
+    
+    master_post_sems(sync);
 
     for (int i = 0; i < num_players; i++) {
-        sem_post(&sync->player_turn[i]);
+        if(sem_post(&sync->player_turn[i]) == -1){
+            perror("Error en sem_post");
+        }
     }
-    sem_post(&sync->view_changed);
+    if(sem_post(&sync->view_changed) == -1){
+        perror("Error en sem_post");
+    }
 
     typedef struct {
         pid_t pid;

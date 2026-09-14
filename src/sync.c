@@ -69,6 +69,7 @@ static int safe_sem_wait(sem_t *sem) {
     return result;
 }
 
+
 void start_read(game_sync_t *sync) {
     safe_sem_wait(&sync->writer_gate);
     safe_sem_wait(&sync->readers_mutex);
