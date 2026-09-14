@@ -12,18 +12,20 @@
 #include "config.h"
 
 static int parse_int(const char *text, const char *option) {
+    (void)option;
     char *end;
     errno = 0;
 
     long value = strtol(text, &end, 10);
 
     if (errno == ERANGE || value < INT_MIN || value > INT_MAX) {
-        fprintf(stderr, "Error: Valor fuera de rango para %s: %s\n", option, text);
+        errno = ERANGE;
+        perror("strtol");
         exit(EXIT_FAILURE);
     }
 
     if (*text == '\0' || *end != '\0') {
-        fprintf(stderr, "Error: Valor no numerico para %s: %s\n", option, text);
+        fprintf(stderr, "Invalid integer %s\n", text);
         exit(EXIT_FAILURE);
     }
 
@@ -32,7 +34,7 @@ static int parse_int(const char *text, const char *option) {
 
 static void add_player(master_config_t *config, char *player) {
     if (config->num_players >= MAX_PLAYERS) {
-        fprintf(stderr, "Error: Se permiten como maximo %d jugadores\n", MAX_PLAYERS);
+        fprintf(stderr, "Error: At most %d players can be specified using -p.\n", MAX_PLAYERS);
         exit(EXIT_FAILURE);
     }
 
@@ -40,13 +42,13 @@ static void add_player(master_config_t *config, char *player) {
 }
 
 static void validate_config(master_config_t *config) {
-    if (config->width < 10 || config->height < 10) {
-        fprintf(stderr, "Error: Minimal board dimensions: 10x10. Given %dx%d\n", config->width, config->height);
+    if (config->num_players == 0) {
+        fprintf(stderr, "Error: At least one player must be specified using -p.\n");
         exit(EXIT_FAILURE);
     }
 
-    if (config->num_players == 0) {
-        fprintf(stderr, "Error: Faltan jugadores\n");
+    if (config->width < 10 || config->height < 10) {
+        fprintf(stderr, "Error: Minimal board dimensions: 10x10. Given %dx%d\n", config->width, config->height);
         exit(EXIT_FAILURE);
     }
 
@@ -94,7 +96,7 @@ static void parse_tickets(const char *text, master_config_t *config) {
 }
 
 static void print_usage(const char *prog_name) {
-    fprintf(stderr, "Uso: %s [-w width] [-h height] [-d delay] [-s seed] [-v view] [-t timeout] -p player1 player2 ...\n", prog_name);
+    fprintf(stderr, "Usage: %s [-w width] [-h height] [-d delay] [-s seed] [-v view] [-t timeout] [-i] -p player1 player2 ...\n", prog_name);
 }
 
 static void require_value(const char *optarg, char opt) {
@@ -174,7 +176,7 @@ void parse_master_args(int argc, char *argv[], master_config_t *config) {
 
             case 'p':
                 if (optarg[0] == '-') {
-                    fprintf(stderr, "Error: -p requiere al menos un jugador\n");
+                    fprintf(stderr, "Error: At least one player must be specified using -p.\n");
                     exit(EXIT_FAILURE);
                 }
 
@@ -207,12 +209,13 @@ void parse_master_args(int argc, char *argv[], master_config_t *config) {
                 break;
 
             case ':':
-                fprintf(stderr, "Error: Falta el valor para -%c\n", optopt);
+                fprintf(stderr, "%s: option requires an argument -- '%c'\n", argv[0], optopt);
                 print_usage(argv[0]);
                 exit(EXIT_FAILURE);
 
             case '?':
-                fprintf(stderr, "Error: Argumento desconocido: -%c\n", optopt);
+                fprintf(stderr, "%s: invalid option -- '%c'\n", argv[0], optopt);
+                print_usage(argv[0]);
                 exit(EXIT_FAILURE);
         }
     }

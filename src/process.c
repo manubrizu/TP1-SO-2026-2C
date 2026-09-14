@@ -19,14 +19,14 @@ int create_player(const char *path, int player_id, int width, int height, int *m
     int pfd[2];
 
     if (pipe(pfd) == -1) {
-        perror("Error al crear el pipe");
+        perror("pipe");
         return -1;
     }
 
     pid_t pid = fork();
 
     if (pid == -1) {
-        perror("Error en fork");
+        perror("fork");
         close(pfd[0]);
         close(pfd[1]);
         return -1;
@@ -40,7 +40,7 @@ int create_player(const char *path, int player_id, int width, int height, int *m
         }
 
         if (dup2(pfd[1], STDOUT_FILENO) == -1) {
-            perror("Error en dup2");
+            perror("dup2");
             exit(EXIT_FAILURE);
         }
 
@@ -54,7 +54,7 @@ int create_player(const char *path, int player_id, int width, int height, int *m
 
         char *args[] = {(char *) path, w_str, h_str, id_str, NULL};
 
-        exec_child(path, args, "Error al ejecutar execv");
+        exec_child(path, args, "execve");
     }
 
     strncpy(game_state->players[player_id].name, path, PLAYER_NAME_LEN-1);
@@ -76,7 +76,7 @@ int create_view(const char *path, int width, int height) {
     pid_t pid = fork();
 
     if (pid == -1) {
-        perror("Error en fork para la vista");
+        perror("fork");
         return -1;
     }
 
@@ -88,7 +88,7 @@ int create_view(const char *path, int width, int height) {
 
         char *args[] = {(char *) path, w_str, h_str, NULL};
 
-        exec_child(path, args, "Error al ejecutar execv de la vista");
+        exec_child(path, args, "execve");
     }
     return 0;
 }

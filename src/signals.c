@@ -28,12 +28,12 @@ int setup_game_signals(void) {
     sa.sa_flags = SA_RESTART;
 
     if (sigaction(SIGTERM, &sa, NULL) == -1) {
-        perror("Error configurando SIGTERM");
+        perror("sigaction");
         return -1;
     }
 
     if (sigaction(SIGUSR1, &sa, NULL) == -1) {
-        perror("Error configurando SIGUSR1");
+        perror("sigaction");
         return -1;
     }
 
@@ -96,11 +96,11 @@ void handle_shutdown(game_state_t *gs, game_sync_t *sync, int num_players) {
 
     for (int i = 0; i < num_players; i++) {
         if(sem_post(&sync->player_turn[i]) == -1){
-            perror("Error en sem_post");
+            perror("sem_post");
         }
     }
     if(sem_post(&sync->view_changed) == -1){
-        perror("Error en sem_post");
+        perror("sem_post");
     }
 
     typedef struct {
