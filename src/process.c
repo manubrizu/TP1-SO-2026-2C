@@ -9,6 +9,12 @@
 #include "process.h"
 #include "game.h"
 
+static void exec_child(const char *path, char *args[], const char *error_msg) {
+    execv(path, args);
+    perror(error_msg);
+    exit(EXIT_FAILURE);
+}
+
 int create_player(const char *path, int player_id, int width, int height, int *master_read_fd,  game_state_t* game_state) {
     int pfd[2];
 
@@ -48,10 +54,7 @@ int create_player(const char *path, int player_id, int width, int height, int *m
 
         char *args[] = {(char *) path, w_str, h_str, id_str, NULL};
 
-        execv(path, args);
-
-        perror("Error al ejecutar execv");
-        exit(EXIT_FAILURE);
+        exec_child(path, args, "Error al ejecutar execv");
     }
 
     strncpy(game_state->players[player_id].name, path, PLAYER_NAME_LEN-1);
@@ -85,10 +88,7 @@ int create_view(const char *path, int width, int height) {
 
         char *args[] = {(char *) path, w_str, h_str, NULL};
 
-        execv(path, args);
-
-        perror("Error al ejecutar execv de la vista");
-        exit(EXIT_FAILURE);
+        exec_child(path, args, "Error al ejecutar execv de la vista");
     }
     return 0;
 }

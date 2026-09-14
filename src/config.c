@@ -51,6 +51,17 @@ static void validate_config(master_config_t *config) {
     }
 }
 
+static void print_usage(const char *prog_name) {
+    fprintf(stderr, "Uso: %s [-w width] [-h height] [-d delay] [-s seed] [-v view] [-t timeout] -p player1 player2 ...\n", prog_name);
+}
+
+static void require_value(const char *optarg, char opt) {
+    if (optarg[0] == '-') {
+        fprintf(stderr, "Error: Falta el valor para -%c\n", opt);
+        exit(EXIT_FAILURE);
+    }
+}
+
 void init_master_config(master_config_t *config) {
     config->width = 10;
     config->height = 10;
@@ -69,31 +80,18 @@ void parse_master_args(int argc, char *argv[], master_config_t *config) {
     while ((option = getopt(argc, argv, ":w:h:t:s:d:v:p:")) != -1) {
         switch (option) {
             case 'w':
-                if (optarg[0] == '-') {
-                    fprintf(stderr, "Error: Falta el valor para -w\n");
-                    exit(EXIT_FAILURE);
-                }
-
+                require_value(optarg, 'w');
                 config->width = parse_int(optarg, "-w");
                 break;
 
             case 'h':
-                if (optarg[0] == '-') {
-                    fprintf(stderr, "Error: Falta el valor para -h\n");
-                    exit(EXIT_FAILURE);
-                }
-
+                require_value(optarg, 'h');
                 config->height = parse_int(optarg, "-h");
                 break;
 
             case 't':
-                if (optarg[0] == '-') {
-                    fprintf(stderr, "Error: Falta el valor para -t\n");
-                    exit(EXIT_FAILURE);
-                }
-
+                require_value(optarg, 't');
                 config->timeout = parse_int(optarg, "-t");
-
                 if (config->timeout <= 0) {
                     config->timeout = 10;
                 }
@@ -101,13 +99,8 @@ void parse_master_args(int argc, char *argv[], master_config_t *config) {
                 break;
 
             case 's':
-                if (optarg[0] == '-') {
-                    fprintf(stderr, "Error: Falta el valor para -s\n");
-                    exit(EXIT_FAILURE);
-                }
-
+                require_value(optarg, 's');
                 config->seed = parse_int(optarg, "-s");
-
                 if (config->seed <= 0) {
                     config->seed = time(NULL);
                 }
@@ -115,11 +108,7 @@ void parse_master_args(int argc, char *argv[], master_config_t *config) {
                 break;
 
             case 'd':
-                if (optarg[0] == '-') {
-                    fprintf(stderr, "Error: Falta el valor para -d\n");
-                    exit(EXIT_FAILURE);
-                }
-
+                require_value(optarg, 'd');
                 config->delay = parse_int(optarg, "-d");
 
                 if (config->delay <= 0) {
@@ -129,11 +118,7 @@ void parse_master_args(int argc, char *argv[], master_config_t *config) {
                 break;
 
             case 'v':
-                if (optarg[0] == '-') {
-                    fprintf(stderr, "Error: Falta la ruta para -v\n");
-                    exit(EXIT_FAILURE);
-                }
-
+                require_value(optarg, 'v');
                 config->view = optarg;
                 break;
 
@@ -154,6 +139,7 @@ void parse_master_args(int argc, char *argv[], master_config_t *config) {
 
             case ':':
                 fprintf(stderr, "Error: Falta el valor para -%c\n", optopt);
+                print_usage(argv[0]);
                 exit(EXIT_FAILURE);
 
             case '?':
