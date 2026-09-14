@@ -188,10 +188,6 @@ int main(int argc, char *argv[]) {
 
     endwin();
 
-    if (screen != NULL) {
-        delscreen(screen);
-        screen = NULL;
-    }
 
     if (cur_term != NULL) {
         del_curterm(cur_term);
