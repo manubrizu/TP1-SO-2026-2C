@@ -15,6 +15,8 @@
 #include "signals.h"
 #include "sync.h"
 
+#define MAX_DIRECTIONS 8
+
 static int handle_pending_signals(master_loop_state_t *st, game_sync_t *sync, game_state_t *state) {
 	if (take_sigterm()) {
 		return 1;
@@ -70,13 +72,13 @@ static bool check_move_timeout(game_state_t *state, master_loop_state_t *st, tim
 
 static bool apply_player_movement(game_state_t *state, game_sync_t *sync, master_loop_state_t *st, int player_idx,
 								  unsigned char movement) {
-	master_wait_sems(sync);
+	/// master_wait_sems(sync);
 
 	bool was_valid = validate_movement(state, player_idx, movement);
 
-	if (master_post_sems(sync) == -1) {
-		return false;
-	}
+	/// if (master_post_sems(sync) == -1) {
+	/// 	return false;
+	/// }
 
 	if (st->has_view) {
 		if (sem_post(&sync->view_changed) == -1) {
@@ -106,13 +108,13 @@ static bool apply_player_movement(game_state_t *state, game_sync_t *sync, master
 }
 
 static int mark_player_blocked(game_state_t *state, game_sync_t *sync, master_loop_state_t *st, int player_idx) {
-	master_wait_sems(sync);
+	/// master_wait_sems(sync);
 
 	state->players[player_idx].is_blocked = true;
 
-	if (master_post_sems(sync) == -1) {
-		return -1;
-	}
+	/// if (master_post_sems(sync) == -1) {
+	/// 	return -1;
+	/// }
 
 	st->players_blocked[player_idx] = true;
 
@@ -144,6 +146,44 @@ static int process_player_input(int player_idx, master_loop_state_t *st, game_sy
 	return 0;
 }
 
+
+static int is_valid_cell(const game_state_t *state, int x, int y) {
+	if (x < 0 || x >= state->width || y < 0 || y >= state->height) {
+		return 0;
+	}
+	return 1;
+}
+
+static void check_player_is_blocked(master_loop_state_t *st, game_state_t *state, int player_idx) {
+	if (state->players[player_idx].is_blocked) {
+		st->players_blocked[player_idx] = true;
+		return;
+	}
+
+	/// master_sem_wait(sync);
+	
+	if(state->players[player_idx].is_blocked) {
+		st->players_blocked[player_idx] = true;
+	}
+
+	for(int i = 0; i < MAX_DIRECTIONS; i++) {
+		int x = state->players[player_idx].x + dx[i];
+		int y = state->players[player_idx].y + dy[i];
+
+		int idx = y * state->width + x;
+
+		if (is_valid_cell(state, x, y) && state->board[idx] >= 1 && state->board[idx] <= 9) {
+			st->players_blocked[player_idx] = false;
+		}
+		else {
+			st->players_blocked[player_idx] = true;
+			state->players[player_idx].is_blocked = true;
+		}
+	}
+	
+	/// master_post_sems(sync);
+}
+
 void master_loop_state_init(master_loop_state_t *st, int num_players, int *player_read_fds, int timeout, int delay,
 							bool has_view, sched_type_t sched_type, const unsigned int *tickets) {
 	st->num_players = num_players;
@@ -158,6 +198,7 @@ void master_loop_state_init(master_loop_state_t *st, int num_players, int *playe
 
 	scheduler_init(&st->scheduler, sched_type, num_players, tickets);
 }
+
 
 int run_master_loop(master_loop_state_t *st, game_sync_t *game_sync, game_state_t *game_state) {
 	sigset_t block_mask, empty_mask;
@@ -233,9 +274,17 @@ int run_master_loop(master_loop_state_t *st, game_sync_t *game_sync, game_state_
 				continue;
 			}
 
-			int ret_value = process_player_input(player_idx, st, game_sync, game_state);
+			master_wait_sems(game_sync);
 
+			check_player_is_blocked(st, game_state, player_idx);
+
+			int ret_value = process_player_input(player_idx, st, game_sync, game_state);
+			
 			if (ret_value == -1) {
+				return -1;
+			}
+
+			if (master_post_sems(game_sync) == -1) {
 				return -1;
 			}
 		}

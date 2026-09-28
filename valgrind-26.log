@@ -1,0 +1,222 @@
+==26== Memcheck, a memory error detector
+==26== Copyright (C) 2002-2024, and GNU GPL'd, by Julian Seward et al.
+==26== Using Valgrind-3.24.0 and LibVEX; rerun with -h for copyright info
+==26== Command: ./view 10 10
+==26== Parent PID: 25
+==26== 
+==26== 
+==26== FILE DESCRIPTORS: 3 open (3 std) at exit.
+==26== 
+==26== HEAP SUMMARY:
+==26==     in use at exit: 164,486 bytes in 171 blocks
+==26==   total heap usage: 1,369 allocs, 1,198 frees, 341,468 bytes allocated
+==26== 
+==26== 4 bytes in 1 blocks are still reachable in loss record 1 of 24
+==26==    at 0x484BBA3: calloc (vg_replace_malloc.c:1675)
+==26==    by 0x487D1E2: ??? (in /usr/lib/x86_64-linux-gnu/libncurses.so.6.5)
+==26==    by 0x4879205: newterm_sp (in /usr/lib/x86_64-linux-gnu/libncurses.so.6.5)
+==26==    by 0x487963B: newterm (in /usr/lib/x86_64-linux-gnu/libncurses.so.6.5)
+==26==    by 0x10B20A: main (view.c:165)
+==26== 
+==26== 6 bytes in 1 blocks are still reachable in loss record 2 of 24
+==26==    at 0x4844818: malloc (vg_replace_malloc.c:446)
+==26==    by 0x496E7A9: strdup (strdup.c:42)
+==26==    by 0x48A1677: ??? (in /usr/lib/x86_64-linux-gnu/libtinfo.so.6.5)
+==26==    by 0x48A1EBF: _nc_first_db (in /usr/lib/x86_64-linux-gnu/libtinfo.so.6.5)
+==26==    by 0x48AFB8E: _nc_read_entry2 (in /usr/lib/x86_64-linux-gnu/libtinfo.so.6.5)
+==26==    by 0x48A4913: ??? (in /usr/lib/x86_64-linux-gnu/libtinfo.so.6.5)
+==26==    by 0x48A4D55: _nc_setupterm (in /usr/lib/x86_64-linux-gnu/libtinfo.so.6.5)
+==26==    by 0x48791BA: newterm_sp (in /usr/lib/x86_64-linux-gnu/libncurses.so.6.5)
+==26==    by 0x487963B: newterm (in /usr/lib/x86_64-linux-gnu/libncurses.so.6.5)
+==26==    by 0x10B20A: main (view.c:165)
+==26== 
+==26== 48 bytes in 1 blocks are still reachable in loss record 3 of 24
+==26==    at 0x484BBA3: calloc (vg_replace_malloc.c:1675)
+==26==    by 0x48A1AA3: _nc_first_db (in /usr/lib/x86_64-linux-gnu/libtinfo.so.6.5)
+==26==    by 0x48AFB8E: _nc_read_entry2 (in /usr/lib/x86_64-linux-gnu/libtinfo.so.6.5)
+==26==    by 0x48A4913: ??? (in /usr/lib/x86_64-linux-gnu/libtinfo.so.6.5)
+==26==    by 0x48A4D55: _nc_setupterm (in /usr/lib/x86_64-linux-gnu/libtinfo.so.6.5)
+==26==    by 0x48791BA: newterm_sp (in /usr/lib/x86_64-linux-gnu/libncurses.so.6.5)
+==26==    by 0x487963B: newterm (in /usr/lib/x86_64-linux-gnu/libncurses.so.6.5)
+==26==    by 0x10B20A: main (view.c:165)
+==26== 
+==26== 87 bytes in 1 blocks are still reachable in loss record 4 of 24
+==26==    at 0x4844818: malloc (vg_replace_malloc.c:446)
+==26==    by 0x48A19F9: _nc_first_db (in /usr/lib/x86_64-linux-gnu/libtinfo.so.6.5)
+==26==    by 0x48AFB8E: _nc_read_entry2 (in /usr/lib/x86_64-linux-gnu/libtinfo.so.6.5)
+==26==    by 0x48A4913: ??? (in /usr/lib/x86_64-linux-gnu/libtinfo.so.6.5)
+==26==    by 0x48A4D55: _nc_setupterm (in /usr/lib/x86_64-linux-gnu/libtinfo.so.6.5)
+==26==    by 0x48791BA: newterm_sp (in /usr/lib/x86_64-linux-gnu/libncurses.so.6.5)
+==26==    by 0x487963B: newterm (in /usr/lib/x86_64-linux-gnu/libncurses.so.6.5)
+==26==    by 0x10B20A: main (view.c:165)
+==26== 
+==26== 104 bytes in 1 blocks are still reachable in loss record 5 of 24
+==26==    at 0x484BBA3: calloc (vg_replace_malloc.c:1675)
+==26==    by 0x4879856: ??? (in /usr/lib/x86_64-linux-gnu/libncurses.so.6.5)
+==26==    by 0x4879A45: newwin_sp (in /usr/lib/x86_64-linux-gnu/libncurses.so.6.5)
+==26==    by 0x487D596: ??? (in /usr/lib/x86_64-linux-gnu/libncurses.so.6.5)
+==26==    by 0x4879205: newterm_sp (in /usr/lib/x86_64-linux-gnu/libncurses.so.6.5)
+==26==    by 0x487963B: newterm (in /usr/lib/x86_64-linux-gnu/libncurses.so.6.5)
+==26==    by 0x10B20A: main (view.c:165)
+==26== 
+==26== 104 bytes in 1 blocks are still reachable in loss record 6 of 24
+==26==    at 0x484BBA3: calloc (vg_replace_malloc.c:1675)
+==26==    by 0x4879856: ??? (in /usr/lib/x86_64-linux-gnu/libncurses.so.6.5)
+==26==    by 0x4879A45: newwin_sp (in /usr/lib/x86_64-linux-gnu/libncurses.so.6.5)
+==26==    by 0x487D5BB: ??? (in /usr/lib/x86_64-linux-gnu/libncurses.so.6.5)
+==26==    by 0x4879205: newterm_sp (in /usr/lib/x86_64-linux-gnu/libncurses.so.6.5)
+==26==    by 0x487963B: newterm (in /usr/lib/x86_64-linux-gnu/libncurses.so.6.5)
+==26==    by 0x10B20A: main (view.c:165)
+==26== 
+==26== 104 bytes in 1 blocks are still reachable in loss record 7 of 24
+==26==    at 0x484BBA3: calloc (vg_replace_malloc.c:1675)
+==26==    by 0x4879856: ??? (in /usr/lib/x86_64-linux-gnu/libncurses.so.6.5)
+==26==    by 0x4879A45: newwin_sp (in /usr/lib/x86_64-linux-gnu/libncurses.so.6.5)
+==26==    by 0x487D733: ??? (in /usr/lib/x86_64-linux-gnu/libncurses.so.6.5)
+==26==    by 0x4879205: newterm_sp (in /usr/lib/x86_64-linux-gnu/libncurses.so.6.5)
+==26==    by 0x487963B: newterm (in /usr/lib/x86_64-linux-gnu/libncurses.so.6.5)
+==26==    by 0x10B20A: main (view.c:165)
+==26== 
+==26== 128 bytes in 1 blocks are still reachable in loss record 8 of 24
+==26==    at 0x484BBA3: calloc (vg_replace_malloc.c:1675)
+==26==    by 0x487D1AF: ??? (in /usr/lib/x86_64-linux-gnu/libncurses.so.6.5)
+==26==    by 0x4879205: newterm_sp (in /usr/lib/x86_64-linux-gnu/libncurses.so.6.5)
+==26==    by 0x487963B: newterm (in /usr/lib/x86_64-linux-gnu/libncurses.so.6.5)
+==26==    by 0x10B20A: main (view.c:165)
+==26== 
+==26== 200 bytes in 1 blocks are still reachable in loss record 9 of 24
+==26==    at 0x4844818: malloc (vg_replace_malloc.c:446)
+==26==    by 0x486E003: ??? (in /usr/lib/x86_64-linux-gnu/libncurses.so.6.5)
+==26==    by 0x48852B3: doupdate_sp (in /usr/lib/x86_64-linux-gnu/libncurses.so.6.5)
+==26==    by 0x487AE4C: wrefresh (in /usr/lib/x86_64-linux-gnu/libncurses.so.6.5)
+==26==    by 0x10B0EE: print_game_state (view.c:141)
+==26==    by 0x10B296: main (view.c:184)
+==26== 
+==26== 256 bytes in 1 blocks are still reachable in loss record 10 of 24
+==26==    at 0x484BBA3: calloc (vg_replace_malloc.c:1675)
+==26==    by 0x487130C: ??? (in /usr/lib/x86_64-linux-gnu/libncurses.so.6.5)
+==26==    by 0x4871439: start_color_sp (in /usr/lib/x86_64-linux-gnu/libncurses.so.6.5)
+==26==    by 0x10A675: setup_colors (view.c:10)
+==26==    by 0x10B273: main (view.c:175)
+==26== 
+==26== 400 bytes in 1 blocks are still reachable in loss record 11 of 24
+==26==    at 0x484BBA3: calloc (vg_replace_malloc.c:1675)
+==26==    by 0x486ECF4: ??? (in /usr/lib/x86_64-linux-gnu/libncurses.so.6.5)
+==26==    by 0x486DF36: ??? (in /usr/lib/x86_64-linux-gnu/libncurses.so.6.5)
+==26==    by 0x48852B3: doupdate_sp (in /usr/lib/x86_64-linux-gnu/libncurses.so.6.5)
+==26==    by 0x487AE4C: wrefresh (in /usr/lib/x86_64-linux-gnu/libncurses.so.6.5)
+==26==    by 0x10B0EE: print_game_state (view.c:141)
+==26==    by 0x10B296: main (view.c:184)
+==26== 
+==26== 400 bytes in 1 blocks are still reachable in loss record 12 of 24
+==26==    at 0x484BBA3: calloc (vg_replace_malloc.c:1675)
+==26==    by 0x486EBFB: ??? (in /usr/lib/x86_64-linux-gnu/libncurses.so.6.5)
+==26==    by 0x486DF36: ??? (in /usr/lib/x86_64-linux-gnu/libncurses.so.6.5)
+==26==    by 0x48852B3: doupdate_sp (in /usr/lib/x86_64-linux-gnu/libncurses.so.6.5)
+==26==    by 0x487AE4C: wrefresh (in /usr/lib/x86_64-linux-gnu/libncurses.so.6.5)
+==26==    by 0x10B0EE: print_game_state (view.c:141)
+==26==    by 0x10B296: main (view.c:184)
+==26== 
+==26== 512 bytes in 1 blocks are still reachable in loss record 13 of 24
+==26==    at 0x484BBA3: calloc (vg_replace_malloc.c:1675)
+==26==    by 0x487D18D: ??? (in /usr/lib/x86_64-linux-gnu/libncurses.so.6.5)
+==26==    by 0x4879205: newterm_sp (in /usr/lib/x86_64-linux-gnu/libncurses.so.6.5)
+==26==    by 0x487963B: newterm (in /usr/lib/x86_64-linux-gnu/libncurses.so.6.5)
+==26==    by 0x10B20A: main (view.c:165)
+==26== 
+==26== 800 bytes in 1 blocks are still reachable in loss record 14 of 24
+==26==    at 0x484BBA3: calloc (vg_replace_malloc.c:1675)
+==26==    by 0x4879878: ??? (in /usr/lib/x86_64-linux-gnu/libncurses.so.6.5)
+==26==    by 0x4879A45: newwin_sp (in /usr/lib/x86_64-linux-gnu/libncurses.so.6.5)
+==26==    by 0x487D596: ??? (in /usr/lib/x86_64-linux-gnu/libncurses.so.6.5)
+==26==    by 0x4879205: newterm_sp (in /usr/lib/x86_64-linux-gnu/libncurses.so.6.5)
+==26==    by 0x487963B: newterm (in /usr/lib/x86_64-linux-gnu/libncurses.so.6.5)
+==26==    by 0x10B20A: main (view.c:165)
+==26== 
+==26== 800 bytes in 1 blocks are still reachable in loss record 15 of 24
+==26==    at 0x484BBA3: calloc (vg_replace_malloc.c:1675)
+==26==    by 0x4879878: ??? (in /usr/lib/x86_64-linux-gnu/libncurses.so.6.5)
+==26==    by 0x4879A45: newwin_sp (in /usr/lib/x86_64-linux-gnu/libncurses.so.6.5)
+==26==    by 0x487D5BB: ??? (in /usr/lib/x86_64-linux-gnu/libncurses.so.6.5)
+==26==    by 0x4879205: newterm_sp (in /usr/lib/x86_64-linux-gnu/libncurses.so.6.5)
+==26==    by 0x487963B: newterm (in /usr/lib/x86_64-linux-gnu/libncurses.so.6.5)
+==26==    by 0x10B20A: main (view.c:165)
+==26== 
+==26== 800 bytes in 1 blocks are still reachable in loss record 16 of 24
+==26==    at 0x484BBA3: calloc (vg_replace_malloc.c:1675)
+==26==    by 0x4879878: ??? (in /usr/lib/x86_64-linux-gnu/libncurses.so.6.5)
+==26==    by 0x4879A45: newwin_sp (in /usr/lib/x86_64-linux-gnu/libncurses.so.6.5)
+==26==    by 0x487D733: ??? (in /usr/lib/x86_64-linux-gnu/libncurses.so.6.5)
+==26==    by 0x4879205: newterm_sp (in /usr/lib/x86_64-linux-gnu/libncurses.so.6.5)
+==26==    by 0x487963B: newterm (in /usr/lib/x86_64-linux-gnu/libncurses.so.6.5)
+==26==    by 0x10B20A: main (view.c:165)
+==26== 
+==26== 1,632 bytes in 1 blocks are still reachable in loss record 17 of 24
+==26==    at 0x484BBA3: calloc (vg_replace_malloc.c:1675)
+==26==    by 0x48A51BE: new_prescr (in /usr/lib/x86_64-linux-gnu/libtinfo.so.6.5)
+==26==    by 0x487962A: newterm (in /usr/lib/x86_64-linux-gnu/libncurses.so.6.5)
+==26==    by 0x10B20A: main (view.c:165)
+==26== 
+==26== 2,448 bytes in 1 blocks are still reachable in loss record 18 of 24
+==26==    at 0x4844818: malloc (vg_replace_malloc.c:446)
+==26==    by 0x486E8EB: ??? (in /usr/lib/x86_64-linux-gnu/libncurses.so.6.5)
+==26==    by 0x486DF36: ??? (in /usr/lib/x86_64-linux-gnu/libncurses.so.6.5)
+==26==    by 0x48852B3: doupdate_sp (in /usr/lib/x86_64-linux-gnu/libncurses.so.6.5)
+==26==    by 0x487AE4C: wrefresh (in /usr/lib/x86_64-linux-gnu/libncurses.so.6.5)
+==26==    by 0x10B0EE: print_game_state (view.c:141)
+==26==    by 0x10B296: main (view.c:184)
+==26== 
+==26== 7,168 bytes in 1 blocks are still reachable in loss record 19 of 24
+==26==    at 0x484BBA3: calloc (vg_replace_malloc.c:1675)
+==26==    by 0x487146C: start_color_sp (in /usr/lib/x86_64-linux-gnu/libncurses.so.6.5)
+==26==    by 0x10A675: setup_colors (view.c:10)
+==26==    by 0x10B273: main (view.c:175)
+==26== 
+==26== 10,601 bytes in 1 blocks are still reachable in loss record 20 of 24
+==26==    at 0x4844818: malloc (vg_replace_malloc.c:446)
+==26==    by 0x4880946: ??? (in /usr/lib/x86_64-linux-gnu/libncurses.so.6.5)
+==26==    by 0x487A713: vw_printw (in /usr/lib/x86_64-linux-gnu/libncurses.so.6.5)
+==26==    by 0x487A983: mvprintw (in /usr/lib/x86_64-linux-gnu/libncurses.so.6.5)
+==26==    by 0x10A8C3: print_game_state (view.c:44)
+==26==    by 0x10B296: main (view.c:184)
+==26== 
+==26== 11,284 bytes in 1 blocks are still reachable in loss record 21 of 24
+==26==    at 0x4844818: malloc (vg_replace_malloc.c:446)
+==26==    by 0x487D2B2: ??? (in /usr/lib/x86_64-linux-gnu/libncurses.so.6.5)
+==26==    by 0x4879205: newterm_sp (in /usr/lib/x86_64-linux-gnu/libncurses.so.6.5)
+==26==    by 0x487963B: newterm (in /usr/lib/x86_64-linux-gnu/libncurses.so.6.5)
+==26==    by 0x10B20A: main (view.c:165)
+==26== 
+==26== 42,200 bytes in 50 blocks are still reachable in loss record 22 of 24
+==26==    at 0x484BBA3: calloc (vg_replace_malloc.c:1675)
+==26==    by 0x4879A8C: newwin_sp (in /usr/lib/x86_64-linux-gnu/libncurses.so.6.5)
+==26==    by 0x487D596: ??? (in /usr/lib/x86_64-linux-gnu/libncurses.so.6.5)
+==26==    by 0x4879205: newterm_sp (in /usr/lib/x86_64-linux-gnu/libncurses.so.6.5)
+==26==    by 0x487963B: newterm (in /usr/lib/x86_64-linux-gnu/libncurses.so.6.5)
+==26==    by 0x10B20A: main (view.c:165)
+==26== 
+==26== 42,200 bytes in 50 blocks are still reachable in loss record 23 of 24
+==26==    at 0x484BBA3: calloc (vg_replace_malloc.c:1675)
+==26==    by 0x4879A8C: newwin_sp (in /usr/lib/x86_64-linux-gnu/libncurses.so.6.5)
+==26==    by 0x487D5BB: ??? (in /usr/lib/x86_64-linux-gnu/libncurses.so.6.5)
+==26==    by 0x4879205: newterm_sp (in /usr/lib/x86_64-linux-gnu/libncurses.so.6.5)
+==26==    by 0x487963B: newterm (in /usr/lib/x86_64-linux-gnu/libncurses.so.6.5)
+==26==    by 0x10B20A: main (view.c:165)
+==26== 
+==26== 42,200 bytes in 50 blocks are still reachable in loss record 24 of 24
+==26==    at 0x484BBA3: calloc (vg_replace_malloc.c:1675)
+==26==    by 0x4879A8C: newwin_sp (in /usr/lib/x86_64-linux-gnu/libncurses.so.6.5)
+==26==    by 0x487D733: ??? (in /usr/lib/x86_64-linux-gnu/libncurses.so.6.5)
+==26==    by 0x4879205: newterm_sp (in /usr/lib/x86_64-linux-gnu/libncurses.so.6.5)
+==26==    by 0x487963B: newterm (in /usr/lib/x86_64-linux-gnu/libncurses.so.6.5)
+==26==    by 0x10B20A: main (view.c:165)
+==26== 
+==26== LEAK SUMMARY:
+==26==    definitely lost: 0 bytes in 0 blocks
+==26==    indirectly lost: 0 bytes in 0 blocks
+==26==      possibly lost: 0 bytes in 0 blocks
+==26==    still reachable: 164,486 bytes in 171 blocks
+==26==         suppressed: 0 bytes in 0 blocks
+==26== 
+==26== For lists of detected and suppressed errors, rerun with: -s
+==26== ERROR SUMMARY: 0 errors from 0 contexts (suppressed: 0 from 0)
